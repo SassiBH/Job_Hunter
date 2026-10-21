@@ -8,6 +8,7 @@ import { apiFetch } from "@/lib/fetcher";
 import { formatSalary, timeAgo } from "@/lib/format";
 import type { Evidence } from "@/lib/classify/types";
 import type { JobDetail } from "@/lib/jobs/query";
+import { TrackerControl } from "@/components/applications/TrackerControl";
 import { ClassificationBadges } from "./ClassificationBadges";
 import { Badge, SourceLink } from "./JobCard";
 import { scoreTone, SkillTags } from "./MatchBits";
@@ -175,7 +176,7 @@ export function JobDetailPage() {
         </div>
       </div>
 
-      <Card title="Apply">
+      <Card title="Apply" actions={<TrackerControl offerId={job.id} />}>
         <div className="flex flex-wrap gap-2">
           <Link
             href={`/jobs/${job.id}/letter`}

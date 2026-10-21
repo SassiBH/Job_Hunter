@@ -2,7 +2,19 @@
 
 Upload your resume, find matching jobs from public job APIs, filter them by work mode (local / remote / relocation with visa sponsorship), and generate a tailored cover letter and resume for each offer. Single-user, runs locally.
 
-> **Status:** Phase 6 of 7 — profile, job search, work-mode / visa classification, match scoring, cover letters, and tailored resumes with an honesty validator.
+## What it does
+
+1. **Profile:** upload a PDF or DOCX resume, and Claude turns it into a structured, editable profile. Then set your target titles, home country, languages and relocation countries.
+2. **Search:** fetch offers from public job APIs in the background, keep the relevant ones, and merge duplicates across sources.
+3. **Classify:** label each offer local, remote (with who can apply and whether you're eligible) or relocation, plus visa sponsorship yes / no / unknown. Each label shows the sentence that justified it.
+4. **Score:** a free keyword ranking orders every offer; Claude then scores the best ones 0–100, with matched and missing skills.
+5. **Apply:**
+   - Write a cover letter in the posting's language.
+   - Tailor your resume, checked by an honesty validator.
+   - Export both to Word and PDF.
+6. **Track:** follow each application from Saved through Applied, Interview, Offer or Rejected, with notes, dates and the exact documents you sent.
+
+Every Claude call is logged with its token count and estimated cost (Usage page).
 
 ## Stack
 
@@ -24,20 +36,33 @@ npm run db:migrate          # creates prisma/dev.db
 npm run dev                 # http://localhost:3000
 ```
 
-### API keys
+For production use, run `npm run build && npm start`.
 
-| Key | Required | Where to get it |
+### Settings (`.env.local`)
+
+| Key | Required | What it does |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Yes | https://platform.claude.com/settings/keys |
-| `ANTHROPIC_MODEL` | No (default `claude-sonnet-5-5`) | Any Claude model ID |
+| `ANTHROPIC_API_KEY` | Yes | Claude API key; see below |
+| `ANTHROPIC_MODEL` | No (default `claude-sonnet-5-5`) | Model used for every AI task |
 | `ANTHROPIC_FALLBACKS` | No (default `default`) | `default` retries a request Claude declines on Anthropic's recommended fallback model; `off` disables this |
 | `SCORE_TOP_N` | No (default `30`) | How many of the best keyword matches Claude scores per run |
 | `JOB_SOURCES_DISABLED` | No | Comma-separated source ids to turn off, e.g. `remoteok,arbeitnow` |
-| `ADZUNA_APP_ID` / `ADZUNA_APP_KEY` | No (later phase) | https://developer.adzuna.com/ |
-| `JOOBLE_API_KEY` | No (later phase) | https://jooble.org/api/about |
-| `RAPIDAPI_KEY` (JSearch) | No (later phase) | https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch |
+| `ADZUNA_APP_ID` / `ADZUNA_APP_KEY`, `JOOBLE_API_KEY`, `RAPIDAPI_KEY` | No | Reserved for the keyed sources (Adzuna, Jooble, JSearch); their adapters aren't built yet |
 
-Without an Anthropic key, the app still extracts your resume's text and lets you fill the profile by hand.
+**Getting an Anthropic API key:**
+1. Sign in at https://platform.claude.com.
+2. Add a payment method under Billing.
+3. Create a key under Settings → API keys.
+4. Put it in `.env.local` as `ANTHROPIC_API_KEY=…` and restart the server.
+
+Typical costs with Claude Sonnet 5.5:
+- Profile extraction: one call, about $0.01–0.03.
+- Scoring 30 offers: about $0.20–0.40 (your profile is cached across calls).
+- A cover letter or a tailored resume: about $0.01–0.05 each.
+
+The Usage page shows the actual cost.
+
+Without an Anthropic key, the app still extracts your resume's text (fill the profile by hand), searches and classifies jobs (ambiguous visa cases stay "unknown"), ranks them by keywords, and tracks applications. Claude scoring and letter or resume generation need the key.
 
 ## Scripts
 
@@ -66,6 +91,7 @@ src/lib/classify/   work mode, remote eligibility and visa classification (geo d
 src/lib/scoring/    BM25 keyword pre-filter and Claude match scoring
 src/lib/letters/    cover letter generation, honesty check, DOCX / PDF export
 src/lib/resume/     resume tailoring, honesty validator, DOCX / PDF export
+src/lib/applications/ application tracker (status history, attached documents)
 src/lib/tasks/      in-process background tasks with progress
 src/lib/jobs/       job list / detail queries
 src/schemas/        Zod schemas shared by forms, API routes and Claude outputs
@@ -180,16 +206,49 @@ Flags are listed at the top of the page. Fix the text (flags are re-checked on s
 
 **Export:** single-column, ATS-friendly Word and PDF, with real text and standard section headings in the resume's language. There are no tables, columns, images or headers/footers. Right-to-left resumes use the print view for PDF, as cover letters do.
 
+## Application tracker
+
+On a job page, click **Save to tracker**. The **Applications** page lists everything you track, filterable by status: Saved → Applied → Interview → Offer → Rejected.
+
+Each application keeps:
+- **History:** every status change with its date. The applied date is the first move past "Saved".
+- **Notes:** saved when you click away.
+- **Documents:** the cover letter and tailored resume versions you sent. When you mark an application **Applied**, the latest versions are attached automatically if none are; you can switch to other versions with "change versions".
+
+Removing an application from the tracker keeps the offer and its documents.
+
+## Tests
+
+Run them with `npm test` (Vitest). They cover:
+- **Source adapters:** synthetic payloads shaped like each API's real responses.
+- **Search:** text cleanup, deduplication and relevance matching, and the search run, including a source failing.
+- **Classification:** geography, remote eligibility, work mode, visa rules with negations in English, German and French, and the Claude-answer quote check.
+- **Scoring:** BM25, the keyword query, prompt layout for caching, and matched-skill verification.
+- **Cover letters:** the number check, plus DOCX and PDF output read back from the files.
+- **Resume honesty validator:** numbers, tools, skills, sources, seniority, and no false flags on translated text. Also normalization, flag merging and exports.
+- **Application history.**
+
+None of the tests call Claude or the job APIs.
+
+## Not implemented yet
+
+These parts of the original brief aren't built:
+- **More job sources:** We Work Remotely (RSS), Himalayas, Relocate.me, Adzuna, Jooble, JSearch, and Greenhouse / Lever company boards. Each is a new adapter; see "Adding a source" below.
+
 ## Known issues
 
 - **Dev-mode reload loop:** during development, `npm run dev` occasionally gets into a state where every page reloads itself in a loop. It's visible in the terminal as `GET /…` followed by `✓ Compiled in 1ms`, repeated. It's intermittent and the cause isn't found yet. Stopping and restarting `npm run dev` clears it. Production (`npm run build && npm start`) has no live reload and isn't affected.
+- **Remotive returns only 10 jobs:** its free API is limited to the 10 most recent listings.
+- **Arabic PDFs use the print view:** the server-side PDF library can't lay out right-to-left text correctly, so Arabic letters and resumes are printed to PDF from the browser instead. Word export works directly.
 
-**Adding a source**
+## Adding a source
 
-1. Create `src/lib/sources/<name>.ts` exporting a `JobSource` (see `types.ts`). Implement `fetchJobs(query, ctx)`, fetch only through `ctx.getJson(url, { ttlMs })`, and return `NormalizedJob`s with plain-text descriptions (`htmlToText`).
+1. Create `src/lib/sources/<name>.ts` exporting a `JobSource` (see `types.ts`). Implement `fetchJobs(query, ctx)`, fetch only through `ctx.getJson(url, { ttlMs })`, and return `NormalizedJob`s with plain-text descriptions (`htmlToText`). Set `remoteHint` / `visaHint` when the source says so explicitly.
 2. If it needs an API key, add the key to `src/lib/env.ts` and `.env.example`, and return a reason from `disabledReason()` when the key is missing. The source is then skipped and shown as disabled.
 3. Register it in `ALL_SOURCES` in `src/lib/sources/registry.ts`.
 4. Add a test with a synthetic fixture in `tests/sources/`; `tests/helpers.ts` has a fake context.
+
+Read the source's terms first. Avoid sites whose terms forbid scraping, and link back to the original listing (`url`) when the terms ask for it.
 
 ## Editing prompts
 

@@ -86,6 +86,7 @@ model JobOffer {
 
   coverLetters   CoverLetter[]
   resumes        TailoredResume[]
+  application    Application?
 
   @@index([postedAt])
   @@index([source])
@@ -131,6 +132,8 @@ model CoverLetter {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  applications Application[]
+
   @@unique([offerId, version])
 }
 
@@ -154,7 +157,30 @@ model TailoredResume {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  applications Application[]
+
   @@unique([offerId, version])
+}
+
+// An offer you are tracking. One per offer.
+model Application {
+  id            String          @id @default(cuid())
+  offerId       String          @unique
+  offer         JobOffer        @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  status        String // saved | applied | interview | offer | rejected
+  notes         String          @default("")
+  // [{ status, at }] — every status change with its date.
+  history       Json
+  appliedAt     DateTime?
+  // The documents sent with this application.
+  coverLetterId String?
+  coverLetter   CoverLetter?    @relation(fields: [coverLetterId], references: [id], onDelete: SetNull)
+  resumeId      String?
+  resume        TailoredResume? @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([status])
 }
 
 // Background work: searches, classification, scoring.

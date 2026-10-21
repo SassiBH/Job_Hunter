@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const links = [
   { href: "/", label: "Dashboard" },
   { href: "/jobs", label: "Jobs" },
+  { href: "/applications", label: "Applications" },
   { href: "/profile", label: "Profile" },
   { href: "/usage", label: "Usage" },
 ];
@@ -13,7 +14,7 @@ const links = [
 export function Nav() {
   const pathname = usePathname();
   return (
-    <nav className="-mx-1 flex gap-1 overflow-x-auto">
+    <nav className="-mx-1 flex flex-wrap gap-1">
       {links.map(({ href, label }) => {
         const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
         return (

@@ -1,4 +1,5 @@
 import { ZodError } from "zod";
+import { ApplicationNotFoundError, InvalidAttachmentError } from "@/lib/applications";
 import { ClaudeError } from "@/lib/claude/client";
 import { MissingKeyError } from "@/lib/env";
 import { LetterNotFoundError, LetterSetupError } from "@/lib/letters";
@@ -35,8 +36,11 @@ export function errorResponse(error: unknown): Response {
   ) {
     return body(400, { error: error.message, code: "setup" });
   }
-  if (error instanceof LetterNotFoundError || error instanceof ResumeNotFoundError) {
+  if (error instanceof LetterNotFoundError || error instanceof ResumeNotFoundError || error instanceof ApplicationNotFoundError) {
     return body(404, { error: error.message, code: "not_found" });
+  }
+  if (error instanceof InvalidAttachmentError) {
+    return body(400, { error: error.message, code: "invalid_attachment" });
   }
   if (error instanceof UnresolvedFlagsError) {
     return body(409, { error: error.message, code: "unresolved_flags" });
