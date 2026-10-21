@@ -1,0 +1,54 @@
+// Prisma schema for AI Job Hunter.
+// Kept provider-agnostic (no SQLite-only features) so switching to Postgres
+// is a change of `provider` plus a new migration.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// Single-user app: there is one Profile row (id = 1), upserted on save.
+model Profile {
+  id             Int      @id @default(1)
+  // Structured profile, validated by src/schemas/profile.ts
+  data           Json
+  // Raw text extracted from the uploaded resume, kept for re-extraction and
+  // for the honesty validator in phase 6.
+  rawResumeText  String?
+  resumeFileName String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  preferences SearchPreferences?
+}
+
+model SearchPreferences {
+  id        Int      @id @default(1)
+  // Validated by src/schemas/preferences.ts
+  data      Json
+  profileId Int      @unique
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  updatedAt DateTime @updatedAt
+}
+
+// One row per Claude call, for the usage / cost page.
+model ClaudeUsage {
+  id                  Int      @id @default(autoincrement())
+  feature             String // e.g. "extract-profile", "score-match"
+  model               String // model that actually served the request
+  inputTokens         Int
+  outputTokens        Int
+  cacheReadTokens     Int      @default(0)
+  cacheWriteTokens    Int      @default(0)
+  estimatedCostUsd    Float
+  stopReason          String?
+  durationMs          Int
+  createdAt           DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([feature])
+}

@@ -1,0 +1,56 @@
+import { z } from "zod";
+
+const EnvSchema = z.object({
+  DATABASE_URL: z.string().default("file:./prisma/dev.db"),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  ANTHROPIC_MODEL: z.string().default("claude-sonnet-5-5"),
+  ANTHROPIC_FALLBACKS: z.enum(["default", "off"]).default("default"),
+  ADZUNA_APP_ID: z.string().optional(),
+  ADZUNA_APP_KEY: z.string().optional(),
+  JOOBLE_API_KEY: z.string().optional(),
+  RAPIDAPI_KEY: z.string().optional(),
+});
+
+export type Env = z.infer<typeof EnvSchema>;
+
+// Empty strings in .env.local ("KEY=") should behave like unset keys.
+function readEnv(): Env {
+  const raw: Record<string, string | undefined> = {};
+  for (const key of Object.keys(EnvSchema.shape)) {
+    const value = process.env[key]?.trim();
+    raw[key] = value ? value : undefined;
+  }
+  return EnvSchema.parse(raw);
+}
+
+export const env = readEnv();
+
+export class MissingKeyError extends Error {
+  constructor(public readonly key: string, hint: string) {
+    super(`${key} is not set. ${hint}`);
+    this.name = "MissingKeyError";
+  }
+}
+
+export function requireAnthropicKey(): string {
+  if (!env.ANTHROPIC_API_KEY) {
+    throw new MissingKeyError(
+      "ANTHROPIC_API_KEY",
+      "Add it to .env.local (see .env.example) and restart the dev server.",
+    );
+  }
+  return env.ANTHROPIC_API_KEY;
+}
+
+/** Which integrations are configured, for the status banner. Never exposes values. */
+export function configStatus() {
+  return {
+    anthropic: Boolean(env.ANTHROPIC_API_KEY),
+    model: env.ANTHROPIC_MODEL,
+    sources: {
+      adzuna: Boolean(env.ADZUNA_APP_ID && env.ADZUNA_APP_KEY),
+      jooble: Boolean(env.JOOBLE_API_KEY),
+      jsearch: Boolean(env.RAPIDAPI_KEY),
+    },
+  };
+}

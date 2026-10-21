@@ -1,0 +1,126 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import type { z } from "zod";
+import { db } from "@/lib/db";
+import { env, requireAnthropicKey } from "@/lib/env";
+import { estimateCostUsd } from "./pricing";
+import { loadPrompt } from "./prompts";
+
+export class ClaudeError extends Error {
+  constructor(message: string, public readonly status = 502) {
+    super(message);
+    this.name = "ClaudeError";
+  }
+}
+
+let client: Anthropic | undefined;
+
+function getClient(): Anthropic {
+  client ??= new Anthropic({ apiKey: requireAnthropicKey() });
+  return client;
+}
+
+// Server-side refusal fallback ("default" mode) is supported on these models.
+const FALLBACK_MODELS = /^claude-(sonnet-5-5|opus-5-5|opus-5|fable-5-1)$/;
+
+type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+
+export interface StructuredCallOptions<T extends z.ZodType> {
+  /** Label stored with the usage row, e.g. "extract-profile". */
+  feature: string;
+  /** File name in /prompts, without .md. */
+  prompt: string;
+  vars: Record<string, string>;
+  schema: T;
+  effort?: Effort;
+  maxTokens?: number;
+}
+
+/**
+ * Run a prompt from /prompts and return output validated against `schema`.
+ * Logs token usage and estimated cost for every call, including failed ones
+ * that consumed tokens.
+ */
+export async function callStructured<T extends z.ZodType>(
+  opts: StructuredCallOptions<T>,
+): Promise<z.infer<T>> {
+  const { system, user } = await loadPrompt(opts.prompt, opts.vars);
+  const model = env.ANTHROPIC_MODEL;
+  const useFallbacks = env.ANTHROPIC_FALLBACKS === "default" && FALLBACK_MODELS.test(model);
+  const started = Date.now();
+
+  let response;
+  try {
+    response = await getClient().beta.messages.parse({
+      model,
+      max_tokens: opts.maxTokens ?? 16000,
+      system,
+      messages: [{ role: "user", content: user }],
+      output_config: {
+        format: betaZodOutputFormat(opts.schema),
+        effort: opts.effort ?? "medium",
+      },
+      ...(useFallbacks
+        ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
+        : {}),
+    });
+  } catch (error) {
+    throw toClaudeError(error);
+  }
+
+  const usage = response.usage;
+  const counts = {
+    inputTokens: usage.input_tokens,
+    outputTokens: usage.output_tokens,
+    cacheReadTokens: usage.cache_read_input_tokens ?? 0,
+    cacheWriteTokens: usage.cache_creation_input_tokens ?? 0,
+  };
+  await db.claudeUsage.create({
+    data: {
+      feature: opts.feature,
+      model: response.model,
+      ...counts,
+      estimatedCostUsd: estimateCostUsd(response.model, counts),
+      stopReason: response.stop_reason,
+      durationMs: Date.now() - started,
+    },
+  });
+
+  if (response.stop_reason === "refusal") {
+    throw new ClaudeError(
+      "Claude declined this request. Try editing the input (for example, remove unusual content) and retry.",
+    );
+  }
+  if (response.stop_reason === "max_tokens") {
+    throw new ClaudeError("Claude's answer was cut off (max_tokens reached). The input may be too long.");
+  }
+  if (response.parsed_output == null) {
+    throw new ClaudeError("Claude returned output that did not match the expected format. Please retry.");
+  }
+  return response.parsed_output as z.infer<T>;
+}
+
+function toClaudeError(error: unknown): Error {
+  if (error instanceof Anthropic.AuthenticationError) {
+    return new ClaudeError("ANTHROPIC_API_KEY was rejected. Check the key in .env.local.", 401);
+  }
+  if (error instanceof Anthropic.PermissionDeniedError) {
+    return new ClaudeError(`This API key cannot use model "${env.ANTHROPIC_MODEL}".`, 403);
+  }
+  if (error instanceof Anthropic.NotFoundError) {
+    return new ClaudeError(`Model "${env.ANTHROPIC_MODEL}" was not found. Check ANTHROPIC_MODEL.`, 400);
+  }
+  if (error instanceof Anthropic.RateLimitError) {
+    return new ClaudeError("Claude rate limit reached. Wait a minute and retry.", 429);
+  }
+  if (error instanceof Anthropic.BadRequestError) {
+    return new ClaudeError(`Claude rejected the request: ${error.message}`, 400);
+  }
+  if (error instanceof Anthropic.APIConnectionError) {
+    return new ClaudeError("Could not reach the Claude API. Check your internet connection.", 503);
+  }
+  if (error instanceof Anthropic.APIError) {
+    return new ClaudeError(`Claude API error (${error.status}): ${error.message}`);
+  }
+  return error instanceof Error ? error : new Error(String(error));
+}
