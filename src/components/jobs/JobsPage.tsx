@@ -6,6 +6,7 @@ import { Alert, Button, Input, Select, Spinner } from "@/components/ui";
 import { apiFetch } from "@/lib/fetcher";
 import type { Facet, JobListResult } from "@/lib/jobs/query";
 import { JobCard } from "./JobCard";
+import { ScorePanel } from "./ScorePanel";
 import { ClassifyControl, SearchPanel } from "./SearchPanel";
 import { useSources } from "./useSources";
 
@@ -23,6 +24,13 @@ function FacetOptions({ facets, selected }: { facets?: Facet[]; selected?: strin
     </>
   );
 }
+
+const MIN_SCORE_OPTIONS = [
+  { value: "0", label: "Any match score" },
+  { value: "50", label: "Score 50+" },
+  { value: "70", label: "Score 70+" },
+  { value: "85", label: "Score 85+" },
+];
 
 const POSTED_OPTIONS = [
   { value: "0", label: "Any time" },
@@ -44,9 +52,14 @@ export function JobsPage() {
   const workMode = params.get("mode") ?? "";
   const visa = params.get("visa") ?? "";
   const country = params.get("country") ?? "";
-  const hideIneligible = params.get("eligible") === "1";
+  // Hidden by default: a job you can't apply to shouldn't top "best match".
+  const hideIneligible = params.get("eligible") !== "all";
+  const sort = params.get("sort") === "newest" ? "newest" : "match";
+  const minScore = params.get("min") ?? "0";
   const page = Number(params.get("page") ?? "1") || 1;
-  const anyFilter = Boolean(q || source || posted !== "0" || workMode || visa || country || hideIneligible);
+  const anyFilter = Boolean(
+    q || source || posted !== "0" || workMode || visa || country || minScore !== "0",
+  );
 
   const [draftQ, setDraftQ] = useState(q);
   const [reloadKey, setReloadKey] = useState(0);
@@ -62,6 +75,8 @@ export function JobsPage() {
   if (visa) apiQuery.set("visa", visa);
   if (country) apiQuery.set("country", country);
   if (hideIneligible) apiQuery.set("hideIneligible", "1");
+  apiQuery.set("sort", sort);
+  if (minScore !== "0") apiQuery.set("minScore", minScore);
   const requestKey = `${apiQuery}#${reloadKey}`;
 
   const loading = response?.key !== requestKey;
@@ -109,6 +124,7 @@ export function JobsPage() {
       <h1 className="text-2xl font-semibold">Jobs</h1>
 
       <SearchPanel onFinished={reload} />
+      <ScorePanel onFinished={reload} />
 
       <div className="space-y-3">
         <Input
@@ -118,7 +134,18 @@ export function JobsPage() {
           value={draftQ}
           onChange={(e) => setDraftQ(e.target.value)}
         />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Select aria-label="Sort" value={sort} onChange={(e) => setParams({ sort: e.target.value === "newest" ? "newest" : "" })}>
+            <option value="match">Best match first</option>
+            <option value="newest">Newest first</option>
+          </Select>
+          <Select aria-label="Minimum match score" value={minScore} onChange={(e) => setParams({ min: e.target.value })}>
+            {MIN_SCORE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
           <Select aria-label="Work mode" value={workMode} onChange={(e) => setParams({ mode: e.target.value })}>
             <option value="">Any work mode</option>
             <FacetOptions facets={result?.facets.workMode} />
@@ -153,7 +180,7 @@ export function JobsPage() {
               type="checkbox"
               className="size-4 rounded border-slate-300"
               checked={hideIneligible}
-              onChange={(e) => setParams({ eligible: e.target.checked ? "1" : "" })}
+              onChange={(e) => setParams({ eligible: e.target.checked ? "" : "all" })}
             />
             Hide remote jobs I&apos;m not eligible for
           </label>
@@ -169,7 +196,7 @@ export function JobsPage() {
         </p>
       ) : result && result.total === 0 ? (
         <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-          {anyFilter
+          {anyFilter || result.facets.sources.some((f) => f.count > 0)
             ? "No offers match these filters."
             : "No offers yet. Click “Search now” to fetch jobs that match your profile."}
         </p>

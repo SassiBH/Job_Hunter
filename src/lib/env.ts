@@ -5,6 +5,8 @@ const EnvSchema = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default("claude-sonnet-5-5"),
   ANTHROPIC_FALLBACKS: z.enum(["default", "off"]).default("default"),
+  // How many top keyword matches are sent to Claude for scoring per run.
+  SCORE_TOP_N: z.coerce.number().int().min(1).max(200).default(30),
   ADZUNA_APP_ID: z.string().optional(),
   ADZUNA_APP_KEY: z.string().optional(),
   JOOBLE_API_KEY: z.string().optional(),

@@ -40,6 +40,7 @@ const source = (id: string, fetchJobs: JobSource["fetchJobs"]): JobSource => ({
 
 const query = { titles: ["Frontend Developer"], skills: ["React", "TypeScript"] };
 
+const fakeRank = vi.fn(async () => 0);
 const fakeClassify = vi.fn(async () => ({ total: 2, classified: 2, claudeCalls: 0, claudeSkipped: 0, claudeErrors: [] }));
 
 describe("runSearch", () => {
@@ -54,7 +55,7 @@ describe("runSearch", () => {
       source("bad", async () => {
         throw new Error("HTTP 503");
       }),
-    ], fakeClassify);
+    ], fakeClassify, fakeRank);
 
     expect(storeJobs).toHaveBeenCalledTimes(1);
     expect(storeJobs.mock.calls[0][0].map((j) => j.title)).toEqual(["Frontend Developer", "UI Dev"]);
@@ -77,6 +78,7 @@ describe("runSearch", () => {
       async () => {
         throw new Error("db locked");
       },
+      fakeRank,
     );
     expect(outcome.message).toMatch(/^Found 1 matching offers .* Classification failed: db locked$/);
   });

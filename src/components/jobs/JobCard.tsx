@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatSalary, timeAgo } from "@/lib/format";
 import type { JobSummary } from "@/lib/jobs/query";
 import { ClassificationBadges } from "./ClassificationBadges";
+import { ScorePill, SkillTags } from "./MatchBits";
 
 export function Badge({
   children,
@@ -43,7 +44,10 @@ export function JobCard({ job, nameOf }: { job: JobSummary; nameOf: (id: string)
             {job.company} · {job.location}
           </p>
         </div>
-        <span className="shrink-0 text-xs text-slate-400">{timeAgo(job.postedAt ?? job.firstSeenAt)}</span>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <ScorePill match={job.match} prefilterScore={job.prefilterScore} />
+          <span className="text-xs text-slate-400">{timeAgo(job.postedAt ?? job.firstSeenAt)}</span>
+        </div>
       </div>
 
       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -54,7 +58,17 @@ export function JobCard({ job, nameOf }: { job: JobSummary; nameOf: (id: string)
         ))}
       </div>
 
-      {job.snippet && <p className="mt-2 line-clamp-2 text-sm text-slate-500">{job.snippet}</p>}
+      {job.match ? (
+        <>
+          <p className="mt-2 line-clamp-2 text-sm text-slate-600">{job.match.explanation}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <SkillTags skills={job.match.matchedSkills} tone="match" limit={5} />
+            <SkillTags skills={job.match.missingSkills} tone="missing" limit={3} />
+          </div>
+        </>
+      ) : (
+        job.snippet && <p className="mt-2 line-clamp-2 text-sm text-slate-500">{job.snippet}</p>
+      )}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
         <SourceLink url={job.url} name={nameOf(job.source)} />

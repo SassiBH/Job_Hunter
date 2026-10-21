@@ -1,5 +1,6 @@
 import { classifyStaleOffers, describeStats } from "@/lib/classify";
 import { getPreferences, getProfile } from "@/lib/profile";
+import { updatePrefilterScores } from "@/lib/scoring";
 import { getJsonCached } from "@/lib/sources/http";
 import { enabledSources } from "@/lib/sources/registry";
 import type { JobSource, SearchQuery, SourceContext } from "@/lib/sources/types";
@@ -53,6 +54,7 @@ export async function runSearch(
   report: Reporter,
   sources: JobSource[] = enabledSources(),
   classify: typeof classifyStaleOffers = classifyStaleOffers,
+  rank: () => Promise<unknown> = updatePrefilterScores,
 ): Promise<TaskOutcome> {
   if (sources.length === 0) throw new SearchSetupError("All job sources are disabled.");
 
@@ -134,5 +136,7 @@ export async function runSearch(
   } catch (error) {
     classified = `Classification failed: ${(error as Error).message}`;
   }
+  // Free keyword ranking, so "Best match" sorting works before any Claude scoring.
+  await rank().catch((error: Error) => console.error("Keyword ranking failed", error));
   return { message: `${found} ${classified}`, details: details() };
 }

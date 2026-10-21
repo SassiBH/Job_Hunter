@@ -10,6 +10,7 @@ import type { Evidence } from "@/lib/classify/types";
 import type { JobDetail } from "@/lib/jobs/query";
 import { ClassificationBadges } from "./ClassificationBadges";
 import { Badge, SourceLink } from "./JobCard";
+import { scoreTone, SkillTags } from "./MatchBits";
 import { useSources } from "./useSources";
 
 const FIELD_LABELS: Record<Evidence["field"], string> = {
@@ -36,6 +37,53 @@ const CONFIDENCE_TONE: Record<Evidence["confidence"], "green" | "amber" | "slate
   medium: "amber",
   low: "slate",
 };
+
+function MatchCard({ job }: { job: JobDetail }) {
+  const m = job.match;
+  if (!m) {
+    return (
+      <Card title="Match">
+        <p className="text-sm text-slate-500">
+          Not scored by Claude yet
+          {job.prefilterScore != null && ` (keyword relevance ${Math.round(job.prefilterScore)}%)`}. Use “Score top
+          matches” on the Jobs page.
+        </p>
+      </Card>
+    );
+  }
+  return (
+    <Card
+      title="Match"
+      description={`Scored by Claude ${timeAgo(m.scoredAt)}`}
+      actions={
+        <span className={`rounded-lg px-3 py-1.5 text-2xl font-semibold tabular-nums ${scoreTone(m.score)}`}>{m.score}</span>
+      }
+    >
+      {m.outdated && (
+        <div className="mb-3">
+          <Alert tone="warning">Your profile or this listing changed since this score. It will be re-scored on the next scoring run.</Alert>
+        </div>
+      )}
+      <p className="text-sm leading-relaxed text-slate-700">{m.explanation}</p>
+      {m.matchedSkills.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-500">You have</p>
+          <div className="flex flex-wrap gap-1.5">
+            <SkillTags skills={m.matchedSkills} tone="match" />
+          </div>
+        </div>
+      )}
+      {m.missingSkills.length > 0 && (
+        <div className="mt-3">
+          <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-500">Missing or not shown in your profile</p>
+          <div className="flex flex-wrap gap-1.5">
+            <SkillTags skills={m.missingSkills} tone="missing" />
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
 
 /** Every label with the sentence that justified it, so it can be checked. */
 function EvidenceCard({ job }: { job: JobDetail }) {
@@ -136,6 +184,8 @@ export function JobDetailPage() {
           ))}
         </ul>
       </Card>
+
+      <MatchCard job={job} />
 
       <EvidenceCard job={job} />
 

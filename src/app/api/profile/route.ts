@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { errorResponse } from "@/lib/api";
 import { getProfile, saveProfile } from "@/lib/profile";
+import { schedulePrefilterUpdate } from "@/lib/scoring";
 import { ProfileSchema } from "@/schemas/profile";
 
 export async function GET() {
@@ -16,7 +17,9 @@ export async function GET() {
 export async function PUT(request: Request) {
   try {
     const profile = ProfileSchema.parse(await request.json());
-    return Response.json(await saveProfile(profile));
+    const saved = await saveProfile(profile);
+    schedulePrefilterUpdate();
+    return Response.json(saved);
   } catch (error) {
     return errorResponse(error);
   }

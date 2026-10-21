@@ -2,6 +2,7 @@ import { errorResponse } from "@/lib/api";
 import { env } from "@/lib/env";
 import { detectKind, extractResumeText, ResumeParseError } from "@/lib/parsing";
 import { extractProfile, getProfile, saveProfile } from "@/lib/profile";
+import { schedulePrefilterUpdate } from "@/lib/scoring";
 import { emptyProfile } from "@/schemas/profile";
 
 // Extraction with Claude can take a while on long resumes.
@@ -32,7 +33,9 @@ export async function POST(request: Request) {
     }
 
     const profile = await extractProfile(rawText, detectKind(file.name, file.type));
-    return Response.json(await saveProfile(profile, resume));
+    const saved = await saveProfile(profile, resume);
+    schedulePrefilterUpdate();
+    return Response.json(saved);
   } catch (error) {
     return errorResponse(error);
   }

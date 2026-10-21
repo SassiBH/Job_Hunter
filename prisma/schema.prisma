@@ -77,14 +77,40 @@ model JobOffer {
   // Rules version + content hash + home location; a mismatch means "classify again".
   classifiedWith String?
 
+  // --- match scoring (src/lib/scoring) ---
+  // Free keyword (BM25) relevance to the profile, 0-100 relative to the best offer.
+  prefilterScore Float?
+  match          MatchScore?
+  // Copy of match.score, so "best match" can sort with NULLS LAST on any database.
+  matchScore     Int?
+
   @@index([postedAt])
   @@index([source])
   @@index([workMode])
   @@index([visaSponsorship])
   @@index([country])
+  @@index([matchScore])
 }
 
-// Background work (searches now, classification/scoring later).
+// Claude's assessment of one offer against the profile.
+model MatchScore {
+  id            String   @id @default(cuid())
+  offerId       String   @unique
+  offer         JobOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  score         Int // 0-100
+  matchedSkills Json // string[]
+  missingSkills Json // string[]
+  explanation   String
+  model         String
+  // What the score was computed from; a mismatch means the score is outdated.
+  profileHash   String
+  offerHash     String
+  createdAt     DateTime @default(now())
+
+  @@index([score])
+}
+
+// Background work: searches, classification, scoring.
 model Task {
   id         String    @id @default(cuid())
   type       String // "search"

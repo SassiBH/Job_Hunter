@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { errorResponse } from "@/lib/api";
 import { runClassification } from "@/lib/classify";
 import { getPreferences, savePreferences } from "@/lib/profile";
+import { schedulePrefilterUpdate } from "@/lib/scoring";
 import { startTask } from "@/lib/tasks/runner";
 import { PreferencesSchema } from "@/schemas/preferences";
 
@@ -20,6 +21,7 @@ export async function PUT(request: Request) {
     const prefs = PreferencesSchema.parse(await request.json());
     const before = await getPreferences();
     const saved = await savePreferences(prefs);
+    schedulePrefilterUpdate();
     // Local vs relocation and remote eligibility depend on the home location.
     if (before.homeCountry !== saved.homeCountry || before.homeCity !== saved.homeCity) {
       await startTask("classify", runClassification);

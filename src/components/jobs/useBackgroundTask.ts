@@ -19,16 +19,23 @@ const isActive = (t: { status: string } | null) => t?.status === "running" || t?
  * Track a background task behind `endpoint` (GET = latest task, POST = start one).
  * Polls /api/tasks/:id while it runs and calls `onFinished` when it ends.
  */
-export function useBackgroundTask<D = unknown>(endpoint: string, onFinished?: () => void) {
+export function useBackgroundTask<D = unknown>(
+  endpoint: string,
+  onFinished?: () => void,
+  /** Where the task is in the GET response; pass a stable (module-level) function. */
+  selectTask: (body: unknown) => TaskJson<D> | null = (body) => body as TaskJson<D> | null,
+) {
   const [task, setTask] = useState<TaskJson<D> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
 
   // Pick up the latest task, including one still running from before a reload.
   useEffect(() => {
-    apiFetch<TaskJson<D> | null>(endpoint)
-      .then(setTask)
+    apiFetch<unknown>(endpoint)
+      .then((body) => setTask(selectTask(body)))
       .catch((e: Error) => setError(e.message));
+    // selectTask is expected to be stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endpoint]);
 
   // While the task runs, poll it; each update schedules the next poll.

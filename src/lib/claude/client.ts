@@ -34,6 +34,12 @@ export interface StructuredCallOptions<T extends z.ZodType> {
   schema: T;
   effort?: Effort;
   maxTokens?: number;
+  /**
+   * Mark the system prompt as a cache breakpoint. Use when many calls share the
+   * same system prompt (e.g. the profile when scoring many offers); keep
+   * per-call content in the user section so the prefix stays identical.
+   */
+  cacheSystem?: boolean;
 }
 
 /**
@@ -54,7 +60,9 @@ export async function callStructured<T extends z.ZodType>(
     response = await getClient().beta.messages.parse({
       model,
       max_tokens: opts.maxTokens ?? 16000,
-      system,
+      system: opts.cacheSystem
+        ? [{ type: "text", text: system, cache_control: { type: "ephemeral" } }]
+        : system,
       messages: [{ role: "user", content: user }],
       output_config: {
         format: betaZodOutputFormat(opts.schema),

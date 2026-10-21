@@ -2,7 +2,7 @@
 
 Upload your resume, find matching jobs from public job APIs, filter them by work mode (local / remote / relocation with visa sponsorship), and generate a tailored cover letter and resume for each offer. Single-user, runs locally.
 
-> **Status:** Phase 3 of 7 — profile, job search across Remotive, Remote OK and Arbeitnow, and work-mode / visa classification with evidence and filters.
+> **Status:** Phase 4 of 7 — profile, job search across Remotive, Remote OK and Arbeitnow, work-mode / visa classification, and match scoring.
 
 ## Stack
 
@@ -30,6 +30,7 @@ npm run dev                 # http://localhost:3000
 | `ANTHROPIC_API_KEY` | Yes | https://platform.claude.com/settings/keys |
 | `ANTHROPIC_MODEL` | No (default `claude-sonnet-5-5`) | Any Claude model ID |
 | `ANTHROPIC_FALLBACKS` | No (default `default`) | `default` retries a request Claude declines on Anthropic's recommended fallback model; `off` disables this |
+| `SCORE_TOP_N` | No (default `30`) | How many of the best keyword matches Claude scores per run |
 | `JOB_SOURCES_DISABLED` | No | Comma-separated source ids to turn off, e.g. `remoteok,arbeitnow` |
 | `ADZUNA_APP_ID` / `ADZUNA_APP_KEY` | No (later phase) | https://developer.adzuna.com/ |
 | `JOOBLE_API_KEY` | No (later phase) | https://jooble.org/api/about |
@@ -61,6 +62,7 @@ src/lib/profile.ts  profile + preferences persistence and extraction
 src/lib/sources/    job source adapters (one file per source), shared HTTP cache, text cleanup
 src/lib/search/     search run, relevance filter, normalization + dedup, storage
 src/lib/classify/   work mode, remote eligibility and visa classification (geo data, rules, Claude fallback)
+src/lib/scoring/    BM25 keyword pre-filter and Claude match scoring
 src/lib/tasks/      in-process background tasks with progress
 src/lib/jobs/       job list / detail queries
 src/schemas/        Zod schemas shared by forms, API routes and Claude outputs
@@ -107,6 +109,33 @@ About the Claude visa check:
 Classification runs at the end of every search, again for all offers when you change your home country or city, and on demand with "Re-run classification" on the Jobs page. Only offers whose listing, home location or rules changed are processed. If you change the rules, bump `CLASSIFIER_VERSION` in `src/lib/classify/index.ts`.
 
 The place list in `geo.ts` covers about 100 countries and the cities common in these sources. An unrecognized place gives "unknown", never a guess; add rows to the list as needed.
+
+## Match scoring
+
+Scoring runs in two stages, to keep Claude costs low.
+
+**1. Keyword pre-filter (free).** A local BM25 ranking compares every offer with your profile. Target titles count most, then hard skills and your current title, then recent roles, project technologies and certifications. It runs after every search and whenever you save your profile. "Best match first" uses it for offers Claude hasn't scored yet; the card shows it as "keywords N%".
+
+**2. Claude scoring (on demand).** "Score top N" on the Jobs page sends the best keyword matches not yet scored to Claude. The default is 30 (`SCORE_TOP_N`), and the panel shows an estimated cost first.
+
+Each answer has:
+- a score from 0 to 100,
+- matched skills,
+- missing skills,
+- a 2–3 sentence explanation.
+
+How it handles quality, cost and safety:
+- **Matched skills:** each one is checked against your profile text, and any Claude names that isn't in your profile is dropped.
+- **Untrusted postings:** a job posting is treated as data. The prompt tells Claude to ignore instructions inside it.
+- **Cost:** your profile is in the system prompt with prompt caching, so later calls in a run read it from cache at about 10% of the input price. Claude runs at low effort, and descriptions are cut at 8,000 characters.
+- **Skipped offers:** remote jobs you're not eligible for and jobs abroad that say they don't sponsor visas.
+- **Outdated scores:** a score is tied to your profile and to the listing's content. If either changes, the score is shown as outdated (*) and re-scored on the next run.
+
+The prompt is `prompts/score-match.md`. The real cost of each run is on the Usage page.
+
+## Known issues
+
+- **Dev-mode reload loop:** during development, `npm run dev` occasionally gets into a state where every page reloads itself in a loop. It's visible in the terminal as `GET /…` followed by `✓ Compiled in 1ms`, repeated. It's intermittent and the cause isn't found yet. Stopping and restarting `npm run dev` clears it. Production (`npm run build && npm start`) has no live reload and isn't affected.
 
 **Adding a source**
 
