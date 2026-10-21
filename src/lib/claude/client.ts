@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { env, requireAnthropicKey } from "@/lib/env";
 import { estimateCostUsd } from "./pricing";
 import { loadPrompt } from "./prompts";
+import { callOtherProvider, parseJson, ProviderError, requireAi } from "./providers";
 
 export class ClaudeError extends Error {
   constructor(message: string, public readonly status = 502) {
@@ -51,6 +52,7 @@ export async function callStructured<T extends z.ZodType>(
   opts: StructuredCallOptions<T>,
 ): Promise<z.infer<T>> {
   const { system, user } = await loadPrompt(opts.prompt, opts.vars);
+  if (env.AI_PROVIDER !== "anthropic") return callFree(opts, system, user);
   const model = env.ANTHROPIC_MODEL;
   const useFallbacks = env.ANTHROPIC_FALLBACKS === "default" && FALLBACK_MODELS.test(model);
   const started = Date.now();
@@ -106,6 +108,37 @@ export async function callStructured<T extends z.ZodType>(
     throw new ClaudeError("Claude returned output that did not match the expected format. Please retry.");
   }
   return response.parsed_output as z.infer<T>;
+}
+
+/** Gemini / Ollama path: one retry when the JSON doesn't match the schema. Cost is logged as $0. */
+async function callFree<T extends z.ZodType>(opts: StructuredCallOptions<T>, system: string, user: string): Promise<z.infer<T>> {
+  requireAi();
+  let prompt = user;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const started = Date.now();
+    let raw;
+    try {
+      raw = await callOtherProvider(system, prompt, opts.schema, opts.maxTokens ?? 16000);
+    } catch (error) {
+      if (error instanceof ProviderError) throw new ClaudeError(error.message, error.status);
+      throw error;
+    }
+    await db.claudeUsage.create({
+      data: {
+        feature: opts.feature,
+        model: raw.model,
+        inputTokens: raw.inputTokens,
+        outputTokens: raw.outputTokens,
+        estimatedCostUsd: 0,
+        stopReason: null,
+        durationMs: Date.now() - started,
+      },
+    });
+    const parsed = parseJson(raw.text, opts.schema);
+    if (parsed !== null) return parsed;
+    prompt = `${user}\n\nYour previous answer was not valid JSON matching the schema. Reply again with only the JSON object.`;
+  }
+  throw new ClaudeError(`${env.AI_PROVIDER} returned output that did not match the expected format twice. Try again, or a larger model.`);
 }
 
 function toClaudeError(error: unknown): Error {

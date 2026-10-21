@@ -1,3 +1,4 @@
+import { aiConfigured } from "@/lib/claude/providers";
 import { createHash } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -89,7 +90,7 @@ export async function classifyStaleOffers(
   const stale = offers.filter((o) => o.classifiedWith !== fingerprint(o, home));
   const stats: ClassifyStats = { total: stale.length, classified: 0, claudeCalls: 0, claudeSkipped: 0, claudeErrors: [] };
   const [from, to] = progressRange;
-  const canUseClaude = Boolean(env.ANTHROPIC_API_KEY);
+  const canUseClaude = aiConfigured();
 
   const progress = async () => {
     if (!report || stale.length === 0) return;
@@ -149,9 +150,9 @@ export function describeStats(stats: ClassifyStats): string {
   if (stats.claudeCalls) parts.push(`${stats.claudeCalls} checked by Claude`);
   if (stats.claudeSkipped) {
     parts.push(
-      env.ANTHROPIC_API_KEY
+      aiConfigured()
         ? `${stats.claudeSkipped} ambiguous left for the next run (limit ${MAX_CLAUDE_CALLS_PER_RUN} Claude checks per run)`
-        : `${stats.claudeSkipped} ambiguous visa mentions left as unknown (no ANTHROPIC_API_KEY)`,
+        : `${stats.claudeSkipped} ambiguous visa mentions left as unknown (no AI provider configured)`,
     );
   }
   if (stats.claudeErrors.length) parts.push(`${stats.claudeErrors.length} Claude errors: ${stats.claudeErrors[0]}`);

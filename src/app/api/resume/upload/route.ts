@@ -1,5 +1,5 @@
+import { aiConfigured } from "@/lib/claude/providers";
 import { errorResponse } from "@/lib/api";
-import { env } from "@/lib/env";
 import { detectKind, extractResumeText, ResumeParseError } from "@/lib/parsing";
 import { extractProfile, getProfile, saveProfile } from "@/lib/profile";
 import { schedulePrefilterUpdate } from "@/lib/scoring";
@@ -22,13 +22,13 @@ export async function POST(request: Request) {
 
     // Without a Claude key, keep the extracted text so the user can fill the
     // form by hand, and say why nothing was auto-filled.
-    if (!env.ANTHROPIC_API_KEY) {
+    if (!aiConfigured()) {
       const existing = await getProfile();
       const stored = await saveProfile(existing?.profile ?? emptyProfile(), resume);
       return Response.json({
         ...stored,
         warning:
-          "Resume text was extracted, but ANTHROPIC_API_KEY is not set, so the profile was not filled automatically. Add the key to .env.local and upload again, or fill the form by hand.",
+          "Resume text was extracted, but no AI provider is configured (ANTHROPIC_API_KEY, or AI_PROVIDER=gemini / ollama), so the profile was not filled automatically. Add the key to .env.local and upload again, or fill the form by hand.",
       });
     }
 

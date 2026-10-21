@@ -1,6 +1,7 @@
 import { contentHash } from "@/lib/classify";
 import { db } from "@/lib/db";
-import { env, requireAnthropicKey } from "@/lib/env";
+import { env } from "@/lib/env";
+import { requireAi } from "@/lib/claude/providers";
 import { estimateCostUsd } from "@/lib/claude/pricing";
 import { getPreferences, getProfile } from "@/lib/profile";
 import type { Reporter, TaskOutcome } from "@/lib/tasks/runner";
@@ -124,7 +125,7 @@ async function mapLimit<T>(items: T[], limit: number, fn: (item: T, index: numbe
 }
 
 export async function runScoring(report: Reporter, limit = env.SCORE_TOP_N): Promise<TaskOutcome> {
-  requireAnthropicKey();
+  requireAi();
   const { profile, prefs, hash } = await loadProfile();
   await report({ progress: 0, message: "Ranking offers by keyword match…" });
   await updatePrefilterScores();

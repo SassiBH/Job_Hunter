@@ -10,6 +10,12 @@ const EnvSchema = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default("claude-sonnet-5-5"),
   ANTHROPIC_FALLBACKS: z.enum(["default", "off"]).default("default"),
+  // Which AI to use: anthropic (paid), gemini (free tier) or ollama (local, free).
+  AI_PROVIDER: z.enum(["anthropic", "gemini", "ollama"]).default("anthropic"),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
+  OLLAMA_URL: z.string().default("http://localhost:11434"),
+  OLLAMA_MODEL: z.string().default("qwen2.5:7b"),
   // How many top keyword matches are sent to Claude for scoring per run.
   SCORE_TOP_N: z.coerce.number().int().min(1).max(200).default(30),
   ADZUNA_APP_ID: z.string().optional(),

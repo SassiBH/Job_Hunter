@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { errorResponse } from "@/lib/api";
-import { requireAnthropicKey } from "@/lib/env";
+import { requireAi } from "@/lib/claude/providers";
 import { estimateScoring, runScoring } from "@/lib/scoring";
 import { latestTask, startTask } from "@/lib/tasks/runner";
 
@@ -20,7 +20,7 @@ export async function GET() {
 export async function POST() {
   try {
     // Fail fast (missing key, empty profile) instead of starting a doomed task.
-    requireAnthropicKey();
+    requireAi();
     await estimateScoring();
     const { task, alreadyRunning } = await startTask("score", (report) => runScoring(report));
     return Response.json({ task, alreadyRunning }, { status: alreadyRunning ? 200 : 202 });
