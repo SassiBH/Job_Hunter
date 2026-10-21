@@ -175,6 +175,17 @@ export function JobDetailPage() {
         </div>
       </div>
 
+      <Card title="Apply">
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/jobs/${job.id}/letter`}
+            className="inline-flex items-center rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+          >
+            Cover letter
+          </Link>
+        </div>
+      </Card>
+
       <Card title="Where to apply" description="Offers link back to the site that published them.">
         <ul className="space-y-1">
           {job.sources.map((s) => (

@@ -84,6 +84,8 @@ model JobOffer {
   // Copy of match.score, so "best match" can sort with NULLS LAST on any database.
   matchScore     Int?
 
+  coverLetters   CoverLetter[]
+
   @@index([postedAt])
   @@index([source])
   @@index([workMode])
@@ -108,6 +110,27 @@ model MatchScore {
   createdAt     DateTime @default(now())
 
   @@index([score])
+}
+
+// One version of a cover letter for an offer. Generating again creates a new
+// version; editing updates the version in place.
+model CoverLetter {
+  id        String   @id @default(cuid())
+  offerId   String
+  offer     JobOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  version   Int
+  tone      String // formal | modern
+  language  String // ISO 639-1, e.g. "en", "de", "ar"
+  subject   String
+  body      String // greeting, paragraphs, closing and signature; blank line between paragraphs
+  // Numbers etc. in the letter that aren't in the profile or the posting.
+  warnings  Json
+  model     String
+  edited    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([offerId, version])
 }
 
 // Background work: searches, classification, scoring.

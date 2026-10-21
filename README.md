@@ -2,7 +2,7 @@
 
 Upload your resume, find matching jobs from public job APIs, filter them by work mode (local / remote / relocation with visa sponsorship), and generate a tailored cover letter and resume for each offer. Single-user, runs locally.
 
-> **Status:** Phase 4 of 7 — profile, job search across Remotive, Remote OK and Arbeitnow, work-mode / visa classification, and match scoring.
+> **Status:** Phase 5 of 7 — profile, job search, work-mode / visa classification, match scoring, and cover letters with DOCX / PDF export.
 
 ## Stack
 
@@ -10,6 +10,7 @@ Upload your resume, find matching jobs from public job APIs, filter them by work
 - SQLite via Prisma 7 with the libSQL driver adapter (switching to Postgres means changing `provider` and the adapter)
 - Claude via `@anthropic-ai/sdk`; structured outputs are validated with Zod
 - `unpdf` (PDF) and `mammoth` (DOCX) for resume parsing
+- `docx` for Word export; `@react-pdf/renderer` with Noto Sans for PDF export
 - Vitest for tests
 
 ## Setup
@@ -63,6 +64,7 @@ src/lib/sources/    job source adapters (one file per source), shared HTTP cache
 src/lib/search/     search run, relevance filter, normalization + dedup, storage
 src/lib/classify/   work mode, remote eligibility and visa classification (geo data, rules, Claude fallback)
 src/lib/scoring/    BM25 keyword pre-filter and Claude match scoring
+src/lib/letters/    cover letter generation, honesty check, DOCX / PDF export
 src/lib/tasks/      in-process background tasks with progress
 src/lib/jobs/       job list / detail queries
 src/schemas/        Zod schemas shared by forms, API routes and Claude outputs
@@ -132,6 +134,24 @@ How it handles quality, cost and safety:
 - **Outdated scores:** a score is tied to your profile and to the listing's content. If either changes, the score is shown as outdated (*) and re-scored on the next run.
 
 The prompt is `prompts/score-match.md`. The real cost of each run is on the Usage page.
+
+## Cover letters
+
+Open a job and click **Cover letter**. Pick a tone and a language, then generate.
+- **Tone:** formal (traditional business register) or modern (direct and warm).
+- **Language:** "Same as the job posting" (the default), or English, French, German, Spanish, Italian, Dutch, Portuguese, Polish or Arabic.
+
+Each generation is saved as a new version, and you can edit any version in the browser.
+
+**Honesty:** the prompt (`prompts/cover-letter.md`) tells Claude to use only facts from your profile: no invented experience, numbers or "X years of experience". As a safety net, every number in the letter is checked against your profile and the job posting. Numbers found in neither are listed as warnings to verify, and the check runs again on your own edits.
+
+**Export:**
+- **Word (.docx):** works for every language. Right-to-left letters are marked as right-to-left in Word.
+- **PDF:**
+  - *Left-to-right languages:* generated on the server with Noto Sans, so accented and Central European letters (é, ü, ł, ő…) render correctly.
+  - *Arabic and other right-to-left languages:* "PDF (print view)" opens an A4 page; choose "Save as PDF" in the print dialog. The PDF library mis-orders mixed Arabic/Latin lines, while browsers lay them out correctly.
+
+The sender block (your location, email, phone, LinkedIn) comes from your profile's contact details, and the date is formatted in the letter's language.
 
 ## Known issues
 
