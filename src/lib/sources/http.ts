@@ -35,9 +35,17 @@ function retryDelayMs(attempt: number, retryAfter: string | null): number {
   return 1000 * 2 ** (attempt - 1);
 }
 
+export interface FetchOptions {
+  headers?: Record<string, string>;
+  /** Overall time limit for the request, including the body. */
+  timeoutMs?: number;
+  /** JSON body; makes the request a POST. */
+  body?: unknown;
+}
+
 export async function fetchText(
   url: string,
-  headers: Record<string, string> = {},
+  { headers = {}, body, timeoutMs = TIMEOUT_MS }: FetchOptions = {},
   fetchImpl: typeof fetch = fetch,
 ): Promise<string> {
   const host = new URL(url).host;
@@ -48,8 +56,15 @@ export async function fetchText(
     let res: Response;
     try {
       res = await fetchImpl(url, {
-        headers: { "User-Agent": USER_AGENT, Accept: "application/json", ...headers },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        method: body === undefined ? "GET" : "POST",
+        headers: {
+          "User-Agent": USER_AGENT,
+          Accept: "application/json, application/rss+xml;q=0.9, */*;q=0.8",
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+          ...headers,
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
         cache: "no-store",
       });
     } catch (error) {
@@ -58,9 +73,24 @@ export async function fetchText(
       if (attempt < MAX_ATTEMPTS) await sleep(retryDelayMs(attempt, null));
       continue;
     }
-    if (res.ok) return res.text();
+    if (res.ok) {
+      try {
+        return await res.text();
+      } catch (error) {
+        // The time limit covers the body too: a slow, large download ends here.
+        const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+        lastError = new SourceHttpError(timedOut ? `${host} timed out while downloading` : `Download from ${host} failed`);
+        if (attempt < MAX_ATTEMPTS) await sleep(retryDelayMs(attempt, null));
+        continue;
+      }
+    }
 
-    lastError = new SourceHttpError(`${host} responded with HTTP ${res.status}`, res.status);
+    lastError = new SourceHttpError(
+      res.status === 401 || res.status === 403
+        ? `${host} rejected the request (HTTP ${res.status}); check the API key in .env.local`
+        : `${host} responded with HTTP ${res.status}`,
+      res.status,
+    );
     const retryable = res.status === 429 || res.status >= 500;
     if (!retryable) break;
     if (attempt < MAX_ATTEMPTS) await sleep(retryDelayMs(attempt, res.headers.get("retry-after")));
@@ -69,40 +99,59 @@ export async function fetchText(
 }
 
 /**
- * GET a JSON URL through the database cache. A fresh cached copy is returned
- * without a request; if the request fails, a stale copy is used when one exists.
+ * Fetch through the database cache. A fresh cached copy is returned without a
+ * request; if the request fails, a stale copy is used when one exists.
+ * `parse` validates the body before it is cached.
  */
-export async function getJsonCached<T>(
+async function getCached<T>(
   url: string,
-  { ttlMs, headers }: GetJsonOptions,
-  log: (message: string) => void = () => {},
+  { ttlMs, headers, body, cacheKey, timeoutMs }: GetJsonOptions,
+  parse: (text: string) => T,
+  log: (message: string) => void,
 ): Promise<T> {
-  const cached = await db.httpCache.findUnique({ where: { key: url } });
+  // Keyed APIs pass a cacheKey without the key, so secrets never reach the database.
+  const key = cacheKey ?? (body === undefined ? url : `${url} ${JSON.stringify(body)}`);
+  const cached = await db.httpCache.findUnique({ where: { key } });
   if (cached && Date.now() - cached.fetchedAt.getTime() < ttlMs) {
-    return JSON.parse(cached.body) as T;
+    return parse(cached.body);
   }
 
-  let body: string;
+  let text: string;
   try {
-    body = await fetchText(url, headers);
+    text = await fetchText(url, { headers, body, timeoutMs });
   } catch (error) {
     if (cached) {
       log(`${(error as Error).message}; using cached data from ${cached.fetchedAt.toISOString()}`);
-      return JSON.parse(cached.body) as T;
+      return parse(cached.body);
     }
     throw error;
   }
 
-  let data: T;
-  try {
-    data = JSON.parse(body) as T;
-  } catch {
-    throw new SourceHttpError(`${new URL(url).host} returned invalid JSON`);
-  }
+  const data = parse(text);
   await db.httpCache.upsert({
-    where: { key: url },
-    create: { key: url, body },
-    update: { body, fetchedAt: new Date() },
+    where: { key },
+    create: { key, body: text },
+    update: { body: text, fetchedAt: new Date() },
   });
   return data;
+}
+
+export function getJsonCached<T>(url: string, options: GetJsonOptions, log: (message: string) => void = () => {}): Promise<T> {
+  return getCached(
+    url,
+    options,
+    (text) => {
+      try {
+        return JSON.parse(text) as T;
+      } catch {
+        throw new SourceHttpError(`${new URL(url).host} returned invalid JSON`);
+      }
+    },
+    log,
+  );
+}
+
+/** Same as getJsonCached, for non-JSON responses such as RSS. */
+export function getTextCached(url: string, options: GetJsonOptions, log: (message: string) => void = () => {}): Promise<string> {
+  return getCached(url, options, (text) => text, log);
 }

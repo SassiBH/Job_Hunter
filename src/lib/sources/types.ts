@@ -8,6 +8,10 @@ export interface SearchQuery {
   titles: string[];
   /** Hard skills from the profile, used for relevance filtering. */
   skills: string[];
+  /** ISO 3166-1 alpha-2 codes: your home country first, then relocation countries. For sources that search by location. */
+  countries?: string[];
+  /** Home city, for sources that search by city. */
+  city?: string;
 }
 
 export interface NormalizedJob {
@@ -37,11 +41,19 @@ export interface GetJsonOptions {
   /** Reuse a cached response younger than this. */
   ttlMs: number;
   headers?: Record<string, string>;
+  /** JSON body; makes the request a POST. */
+  body?: unknown;
+  /** Cache key to use instead of the URL, e.g. one without the API key in it. */
+  cacheKey?: string;
+  /** Overall time limit for the request; large feeds on slow hosts need more than the default 30 s. */
+  timeoutMs?: number;
 }
 
 /** Services a source gets from the search runner; replaced by fakes in tests. */
 export interface SourceContext {
   getJson<T = unknown>(url: string, options: GetJsonOptions): Promise<T>;
+  /** For non-JSON responses (RSS). */
+  getText(url: string, options: GetJsonOptions): Promise<string>;
   log(message: string): void;
 }
 

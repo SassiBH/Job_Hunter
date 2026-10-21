@@ -47,7 +47,10 @@ For production use, run `npm run build && npm start`.
 | `ANTHROPIC_FALLBACKS` | No (default `default`) | `default` retries a request Claude declines on Anthropic's recommended fallback model; `off` disables this |
 | `SCORE_TOP_N` | No (default `30`) | How many of the best keyword matches Claude scores per run |
 | `JOB_SOURCES_DISABLED` | No | Comma-separated source ids to turn off, e.g. `remoteok,arbeitnow` |
-| `ADZUNA_APP_ID` / `ADZUNA_APP_KEY`, `JOOBLE_API_KEY`, `RAPIDAPI_KEY` | No | Reserved for the keyed sources (Adzuna, Jooble, JSearch); their adapters aren't built yet |
+| `GREENHOUSE_BOARDS` / `LEVER_BOARDS` | No | Companies to follow, as comma-separated slugs: `gitlab` from `boards.greenhouse.io/gitlab`, `spotify` from `jobs.lever.co/spotify` |
+| `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` | No | Free at https://developer.adzuna.com (register an app) |
+| `JOOBLE_API_KEY` | No | Free on request at https://jooble.org/api/about |
+| `RAPIDAPI_KEY` | No | JSearch on RapidAPI: subscribe to the free plan at https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch |
 
 **Getting an Anthropic API key:**
 1. Sign in at https://platform.claude.com.
@@ -104,9 +107,18 @@ tests/              Vitest tests
 |---|---|---|---|
 | [Remotive](https://remotive.com) | Remote | none | The free API returns only the 10 most recent listings. Cached 6 h; Remotive asks for at most ~4 calls a day. |
 | [Remote OK](https://remoteok.com) | Remote | none | Latest ~100 listings. Cached 1 h. |
+| [We Work Remotely](https://weworkremotely.com) | Remote | none | Public RSS feed, latest ~100 jobs. Country restrictions are kept for eligibility. Cached 1 h. |
+| [Himalayas](https://himalayas.app) | Remote | none | Search API, one request per target title (up to 3, 20 results each). Location and time-zone restrictions are used for eligibility. Cached 6 h. |
 | [Arbeitnow](https://www.arbeitnow.com) | Visa / Europe | none | First 2 pages (300 jobs each) of the regular feed and of the `visa_sponsorship=true` feed. Jobs from the visa feed are flagged "Visa sponsorship (source flag)". Cached 1 h. |
+| [Adzuna](https://www.adzuna.com) | General | `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` | One request per target title × country (up to 3 × 3), for countries Adzuna covers (UK, US, DE, FR, NL, ES, IT, PL…; not Tunisia). Descriptions are snippets. Adzuna's own salary estimates aren't shown as offered salaries. Cached 6 h. |
+| [Jooble](https://jooble.org) | General | `JOOBLE_API_KEY` | One request per title × country (up to 3 × 3). Descriptions are snippets. Cached 6 h. |
+| [JSearch](https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch) | General (LinkedIn, Indeed… via Google for Jobs) | `RAPIDAPI_KEY` | Capped at 2 titles × 2 countries per search and cached 12 h, because the free plan has a small monthly quota. |
+| Greenhouse | Company boards | `GREENHOUSE_BOARDS` | Every open job at the listed companies. Large boards can take ~30 s; the time limit is 90 s. Cached 6 h. |
+| Lever | Company boards | `LEVER_BOARDS` | Same, for companies on Lever. The workplace type (remote / hybrid / on-site) is used for classification. |
 
-All three sources require a link back to the original listing and credit by name, so every offer shows a "View on …" link.
+A source is skipped and listed as disabled when its key or company list is missing; see `/api/sources` or the Dashboard. Every offer links back to the original listing ("View on …"), as these sources' terms ask.
+
+Not verified against a live key yet: **Jooble** and **JSearch**. Their public documentation can't be read without an account, so their adapters follow the standard request and response formats and parse every field defensively; a different format shows up as a clear error for that source. **Adzuna** follows its published documentation. **Relocate.me** is not included: it has no public API or feed, and scraping its pages was out of scope.
 
 **How a search works**
 
@@ -220,7 +232,7 @@ Removing an application from the tracker keeps the offer and its documents.
 ## Tests
 
 Run them with `npm test` (Vitest). They cover:
-- **Source adapters:** synthetic payloads shaped like each API's real responses.
+- **Source adapters:** all ten, with synthetic payloads shaped like each API's real responses, including the RSS feed, POST requests, and API keys staying out of cache keys.
 - **Search:** text cleanup, deduplication and relevance matching, and the search run, including a source failing.
 - **Classification:** geography, remote eligibility, work mode, visa rules with negations in English, German and French, and the Claude-answer quote check.
 - **Scoring:** BM25, the keyword query, prompt layout for caching, and matched-skill verification.
@@ -230,10 +242,9 @@ Run them with `npm test` (Vitest). They cover:
 
 None of the tests call Claude or the job APIs.
 
-## Not implemented yet
+## Not implemented
 
-These parts of the original brief aren't built:
-- **More job sources:** We Work Remotely (RSS), Himalayas, Relocate.me, Adzuna, Jooble, JSearch, and Greenhouse / Lever company boards. Each is a new adapter; see "Adding a source" below.
+- **Relocate.me:** it has no public API or feed (see Job sources).
 
 ## Known issues
 

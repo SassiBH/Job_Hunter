@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+const commaList = z
+  .string()
+  .optional()
+  .transform((v) => (v ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
+
 const EnvSchema = z.object({
   DATABASE_URL: z.string().default("file:./prisma/dev.db"),
   ANTHROPIC_API_KEY: z.string().optional(),
@@ -12,10 +17,10 @@ const EnvSchema = z.object({
   JOOBLE_API_KEY: z.string().optional(),
   RAPIDAPI_KEY: z.string().optional(),
   // Comma-separated source ids to turn off, e.g. "remoteok,arbeitnow".
-  JOB_SOURCES_DISABLED: z
-    .string()
-    .optional()
-    .transform((v) => (v ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)),
+  JOB_SOURCES_DISABLED: commaList,
+  // Company job boards to follow: slugs from boards.greenhouse.io/<slug> and jobs.lever.co/<slug>.
+  GREENHOUSE_BOARDS: commaList,
+  LEVER_BOARDS: commaList,
 });
 
 export type Env = z.infer<typeof EnvSchema>;

@@ -1,7 +1,8 @@
 import { classifyStaleOffers, describeStats } from "@/lib/classify";
 import { getPreferences, getProfile } from "@/lib/profile";
 import { updatePrefilterScores } from "@/lib/scoring";
-import { getJsonCached } from "@/lib/sources/http";
+import { findCountry } from "@/lib/classify/geo";
+import { getJsonCached, getTextCached } from "@/lib/sources/http";
 import { enabledSources } from "@/lib/sources/registry";
 import type { JobSource, SearchQuery, SourceContext } from "@/lib/sources/types";
 import type { Reporter, TaskOutcome } from "@/lib/tasks/runner";
@@ -37,7 +38,16 @@ export class SearchSetupError extends Error {
 /** Build the query from the saved profile, or explain what is missing. */
 export async function buildQuery(): Promise<SearchQuery> {
   const [stored, prefs] = await Promise.all([getProfile(), getPreferences()]);
-  const query = { titles: prefs.targetTitles, skills: stored?.profile.skills.hard ?? [] };
+  // Home country first, then relocation countries; used by sources that search by location.
+  const countries = [prefs.homeCountry || prefs.homeCity, ...prefs.relocationCountries]
+    .map((c) => findCountry(c)?.code)
+    .filter((c): c is string => Boolean(c));
+  const query: SearchQuery = {
+    titles: prefs.targetTitles,
+    skills: stored?.profile.skills.hard ?? [],
+    countries: [...new Set(countries)],
+    city: prefs.homeCity,
+  };
   if (query.titles.length === 0 && query.skills.length === 0) {
     throw new SearchSetupError(
       "Add at least one target job title (or some hard skills) on the Profile page before searching.",
@@ -93,6 +103,7 @@ export async function runSearch(
 
       const ctx: SourceContext = {
         getJson: (url, options) => getJsonCached(url, options, (note) => run.notes.push(note)),
+        getText: (url, options) => getTextCached(url, options, (note) => run.notes.push(note)),
         log: (note) => run.notes.push(note),
       };
       try {
