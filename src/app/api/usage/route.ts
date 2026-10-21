@@ -1,7 +1,10 @@
+import { connection } from "next/server";
 import { errorResponse } from "@/lib/api";
 import { db } from "@/lib/db";
 
 export async function GET() {
+  // Reads the database: must run per request, never be prerendered at build time.
+  await connection();
   try {
     const [recent, byFeature, totals] = await Promise.all([
       db.claudeUsage.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),

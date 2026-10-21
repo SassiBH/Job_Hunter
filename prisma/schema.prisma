@@ -35,6 +35,61 @@ model SearchPreferences {
   updatedAt DateTime @updatedAt
 }
 
+// A job offer, deduplicated across sources by dedupKey
+// (normalized title + company + location). `sources` lists every source
+// that carried it: [{ source, externalId, url }].
+model JobOffer {
+  id             String   @id @default(cuid())
+  dedupKey       String   @unique
+  source         String // first source the offer was seen on
+  externalId     String
+  title          String
+  company        String
+  location       String
+  description    String // plain text, converted from the source's HTML
+  url            String // link back to the listing on the source site
+  postedAt       DateTime?
+  tags           Json // string[]
+  jobTypes       Json // string[]
+  salaryText     String?
+  salaryMin      Int?
+  salaryMax      Int?
+  salaryCurrency String?
+  // Hints straight from the source API; phase 3 turns them into labels.
+  remoteHint     Boolean?
+  visaHint       Boolean?
+  sources        Json
+  raw            Json?
+  firstSeenAt    DateTime @default(now())
+  lastSeenAt     DateTime @default(now())
+
+  @@index([postedAt])
+  @@index([source])
+}
+
+// Background work (searches now, classification/scoring later).
+model Task {
+  id         String    @id @default(cuid())
+  type       String // "search"
+  status     String // queued | running | succeeded | failed
+  progress   Float     @default(0) // 0..1
+  message    String?
+  details    Json? // per-step status, shown in the progress panel
+  error      String?
+  createdAt  DateTime  @default(now())
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  @@index([type, status])
+}
+
+// Raw HTTP responses from job sources, reused until the source's TTL expires.
+model HttpCache {
+  key       String   @id // request URL
+  body      String
+  fetchedAt DateTime @default(now())
+}
+
 // One row per Claude call, for the usage / cost page.
 model ClaudeUsage {
   id                  Int      @id @default(autoincrement())

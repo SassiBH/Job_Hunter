@@ -1,0 +1,156 @@
+"use client";
+
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, Button, Input, Select, Spinner } from "@/components/ui";
+import { apiFetch } from "@/lib/fetcher";
+import type { JobListResult } from "@/lib/jobs/query";
+import { JobCard } from "./JobCard";
+import { SearchPanel } from "./SearchPanel";
+import { useSources } from "./useSources";
+
+const POSTED_OPTIONS = [
+  { value: "0", label: "Any time" },
+  { value: "1", label: "Last 24 hours" },
+  { value: "3", label: "Last 3 days" },
+  { value: "7", label: "Last week" },
+  { value: "30", label: "Last month" },
+];
+
+export function JobsPage() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const { sources, nameOf } = useSources();
+
+  const q = params.get("q") ?? "";
+  const source = params.get("source") ?? "";
+  const posted = params.get("posted") ?? "0";
+  const page = Number(params.get("page") ?? "1") || 1;
+
+  const [draftQ, setDraftQ] = useState(q);
+  const [reloadKey, setReloadKey] = useState(0);
+  // Each response is tagged with the request it answers; loading = no answer for the current one.
+  const [response, setResponse] = useState<{ key: string; result?: JobListResult; error?: string } | null>(null);
+  const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+
+  const apiQuery = new URLSearchParams({ page: String(page), pageSize: "20" });
+  if (q) apiQuery.set("q", q);
+  if (source) apiQuery.set("source", source);
+  if (posted !== "0") apiQuery.set("postedWithinDays", posted);
+  const requestKey = `${apiQuery}#${reloadKey}`;
+
+  const loading = response?.key !== requestKey;
+  const result = response?.result ?? null;
+  const error = response?.key === requestKey ? (response.error ?? null) : null;
+
+  // Filters live in the URL so they survive navigating to a job and back.
+  const setParams = useCallback(
+    (updates: Record<string, string>) => {
+      const next = new URLSearchParams(params);
+      for (const [key, value] of Object.entries(updates)) {
+        if (value && value !== "0") next.set(key, value);
+        else next.delete(key);
+      }
+      if (!("page" in updates)) next.delete("page");
+      router.replace(`${pathname}?${next}`, { scroll: false });
+    },
+    [params, pathname, router],
+  );
+
+  // Debounce the text filter.
+  useEffect(() => {
+    if (draftQ === q) return;
+    const t = setTimeout(() => setParams({ q: draftQ.trim() }), 300);
+    return () => clearTimeout(t);
+  }, [draftQ, q, setParams]);
+
+  useEffect(() => {
+    const key = requestKey;
+    const url = `/api/jobs?${key.split("#")[0]}`;
+    let cancelled = false;
+    apiFetch<JobListResult>(url)
+      .then((r) => !cancelled && setResponse({ key, result: r }))
+      .catch((e: Error) => !cancelled && setResponse((prev) => ({ key, result: prev?.result, error: e.message })));
+    return () => {
+      cancelled = true;
+    };
+  }, [requestKey]);
+
+  const counts = Object.fromEntries(result?.facets.sources.map((f) => [f.source, f.count]) ?? []);
+  const pages = result ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1;
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-semibold">Jobs</h1>
+
+      <SearchPanel onFinished={reload} />
+
+      <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+        <Input
+          type="search"
+          aria-label="Filter by title, company or location"
+          placeholder="Filter by title, company or location"
+          value={draftQ}
+          onChange={(e) => setDraftQ(e.target.value)}
+        />
+        <Select aria-label="Source" value={source} onChange={(e) => setParams({ source: e.target.value })}>
+          <option value="">All sources</option>
+          {sources.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name} ({counts[s.id] ?? 0})
+            </option>
+          ))}
+        </Select>
+        <Select aria-label="Date posted" value={posted} onChange={(e) => setParams({ posted: e.target.value })}>
+          {POSTED_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      {error && <Alert tone="error">{error}</Alert>}
+
+      {loading && !result ? (
+        <p className="flex items-center gap-2 text-sm text-slate-500">
+          <Spinner /> Loading offers…
+        </p>
+      ) : result && result.total === 0 ? (
+        <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+          {q || source || posted !== "0"
+            ? "No offers match these filters."
+            : "No offers yet. Click “Search now” to fetch jobs that match your profile."}
+        </p>
+      ) : (
+        result && (
+          <>
+            <p className="text-sm text-slate-500">
+              {result.total} offer{result.total === 1 ? "" : "s"}
+              {loading && <Spinner className="ml-2 size-3" />}
+            </p>
+            <ul className="space-y-3">
+              {result.items.map((job) => (
+                <JobCard key={job.id} job={job} nameOf={nameOf} />
+              ))}
+            </ul>
+            {pages > 1 && (
+              <nav className="flex items-center justify-between" aria-label="Pagination">
+                <Button variant="secondary" disabled={page <= 1} onClick={() => setParams({ page: String(page - 1) })}>
+                  ← Previous
+                </Button>
+                <span className="text-sm text-slate-500">
+                  Page {page} of {pages}
+                </span>
+                <Button variant="secondary" disabled={page >= pages} onClick={() => setParams({ page: String(page + 1) })}>
+                  Next →
+                </Button>
+              </nav>
+            )}
+          </>
+        )
+      )}
+    </div>
+  );
+}

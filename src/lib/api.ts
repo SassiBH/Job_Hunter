@@ -2,6 +2,7 @@ import { ZodError } from "zod";
 import { ClaudeError } from "@/lib/claude/client";
 import { MissingKeyError } from "@/lib/env";
 import { ResumeParseError } from "@/lib/parsing";
+import { SearchSetupError } from "@/lib/search/run";
 
 export interface ApiErrorBody {
   error: string;
@@ -21,6 +22,9 @@ export function errorResponse(error: unknown): Response {
   }
   if (error instanceof MissingKeyError) {
     return body(400, { error: error.message, code: "missing_key", details: { key: error.key } });
+  }
+  if (error instanceof SearchSetupError) {
+    return body(400, { error: error.message, code: "search_setup" });
   }
   if (error instanceof ClaudeError) {
     return body(error.status, { error: error.message, code: "claude" });

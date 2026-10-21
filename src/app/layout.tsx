@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Nav } from "@/components/Nav";
 import "./globals.css";
 
@@ -33,7 +34,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/" className="text-lg font-semibold text-slate-900">
               AI Job Hunter
             </Link>
-            <Nav />
+            {/* Nav reads the current path, which is only known at request time. */}
+            <Suspense fallback={<div className="h-8" />}>
+              <Nav />
+            </Suspense>
           </div>
         </header>
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:py-8">{children}</main>

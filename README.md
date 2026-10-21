@@ -2,7 +2,7 @@
 
 Upload your resume, find matching jobs from public job APIs, filter them by work mode (local / remote / relocation with visa sponsorship), and generate a tailored cover letter and resume for each offer. Single-user, runs locally.
 
-> **Status:** Phase 1 of 7 — resume upload, profile extraction, editable profile and search preferences.
+> **Status:** Phase 2 of 7 — profile (phase 1) plus job search across Remotive, Remote OK and Arbeitnow, with deduplication, background search with progress, and a results list.
 
 ## Stack
 
@@ -30,9 +30,10 @@ npm run dev                 # http://localhost:3000
 | `ANTHROPIC_API_KEY` | Yes | https://platform.claude.com/settings/keys |
 | `ANTHROPIC_MODEL` | No (default `claude-sonnet-5-5`) | Any Claude model ID |
 | `ANTHROPIC_FALLBACKS` | No (default `default`) | `default` retries a request Claude declines on Anthropic's recommended fallback model; `off` disables this |
-| `ADZUNA_APP_ID` / `ADZUNA_APP_KEY` | No (phase 2+) | https://developer.adzuna.com/ |
-| `JOOBLE_API_KEY` | No (phase 2+) | https://jooble.org/api/about |
-| `RAPIDAPI_KEY` (JSearch) | No (phase 2+) | https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch |
+| `JOB_SOURCES_DISABLED` | No | Comma-separated source ids to turn off, e.g. `remoteok,arbeitnow` |
+| `ADZUNA_APP_ID` / `ADZUNA_APP_KEY` | No (later phase) | https://developer.adzuna.com/ |
+| `JOOBLE_API_KEY` | No (later phase) | https://jooble.org/api/about |
+| `RAPIDAPI_KEY` (JSearch) | No (later phase) | https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch |
 
 Without an Anthropic key, the app still extracts your resume's text and lets you fill the profile by hand.
 
@@ -57,9 +58,39 @@ src/components/     UI components
 src/lib/claude/     Claude client, prompt loader, pricing table, usage logging
 src/lib/parsing/    PDF / DOCX text extraction
 src/lib/profile.ts  profile + preferences persistence and extraction
+src/lib/sources/    job source adapters (one file per source), shared HTTP cache, text cleanup
+src/lib/search/     search run, relevance filter, normalization + dedup, storage
+src/lib/tasks/      in-process background tasks with progress
+src/lib/jobs/       job list / detail queries
 src/schemas/        Zod schemas shared by forms, API routes and Claude outputs
 tests/              Vitest tests
 ```
+
+## Job sources
+
+| Source | Kind | Key | Notes |
+|---|---|---|---|
+| [Remotive](https://remotive.com) | Remote | none | The free API returns only the 10 most recent listings. Cached 6 h; Remotive asks for at most ~4 calls a day. |
+| [Remote OK](https://remoteok.com) | Remote | none | Latest ~100 listings. Cached 1 h. |
+| [Arbeitnow](https://www.arbeitnow.com) | Visa / Europe | none | First 2 pages (300 jobs each) of the regular feed and of the `visa_sponsorship=true` feed. Jobs from the visa feed are flagged "Visa sponsorship (source flag)". Cached 1 h. |
+
+All three sources require a link back to the original listing and credit by name, so every offer shows a "View on …" link.
+
+**How a search works**
+
+1. Click **Search now** on the Jobs page. The search runs in the background, and the page polls its progress per source.
+2. Each source fetches its feed through `src/lib/sources/http.ts`. Responses are cached in the database for the source's TTL, requests to the same host are spaced 1.5 s apart, and 429/5xx responses are retried with backoff. If a source is down, the last cached copy is used.
+3. Offers are kept only if their title matches one of your target titles, or if their title and tags mention at least two of your hard skills. Seniority words are ignored, and developer/engineer/Entwickler/développeur count as the same word.
+4. Offers are deduplicated by normalized title + company + location. Gender markers like "(m/w/d)" and legal suffixes like "GmbH" are stripped, and remote offers share one location. A duplicate keeps a link to every source that listed it.
+
+Only one search runs at a time. If the server restarts mid-search, that search is marked as interrupted.
+
+**Adding a source**
+
+1. Create `src/lib/sources/<name>.ts` exporting a `JobSource` (see `types.ts`). Implement `fetchJobs(query, ctx)`, fetch only through `ctx.getJson(url, { ttlMs })`, and return `NormalizedJob`s with plain-text descriptions (`htmlToText`).
+2. If it needs an API key, add the key to `src/lib/env.ts` and `.env.example`, and return a reason from `disabledReason()` when the key is missing. The source is then skipped and shown as disabled.
+3. Register it in `ALL_SOURCES` in `src/lib/sources/registry.ts`.
+4. Add a test with a synthetic fixture in `tests/sources/`; `tests/helpers.ts` has a fake context.
 
 ## Editing prompts
 

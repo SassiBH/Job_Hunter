@@ -1,8 +1,11 @@
+import { connection } from "next/server";
 import { errorResponse } from "@/lib/api";
 import { getPreferences, savePreferences } from "@/lib/profile";
 import { PreferencesSchema } from "@/schemas/preferences";
 
 export async function GET() {
+  // Reads the database: must run per request, never be prerendered at build time.
+  await connection();
   try {
     return Response.json(await getPreferences());
   } catch (error) {
