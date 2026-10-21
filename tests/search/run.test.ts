@@ -40,6 +40,8 @@ const source = (id: string, fetchJobs: JobSource["fetchJobs"]): JobSource => ({
 
 const query = { titles: ["Frontend Developer"], skills: ["React", "TypeScript"] };
 
+const fakeClassify = vi.fn(async () => ({ total: 2, classified: 2, claudeCalls: 0, claudeSkipped: 0, claudeErrors: [] }));
+
 describe("runSearch", () => {
   beforeEach(() => {
     storeJobs.mockClear();
@@ -52,7 +54,7 @@ describe("runSearch", () => {
       source("bad", async () => {
         throw new Error("HTTP 503");
       }),
-    ]);
+    ], fakeClassify);
 
     expect(storeJobs).toHaveBeenCalledTimes(1);
     expect(storeJobs.mock.calls[0][0].map((j) => j.title)).toEqual(["Frontend Developer", "UI Dev"]);
@@ -62,8 +64,21 @@ describe("runSearch", () => {
       { id: "good", status: "ok", fetched: 3, matched: 2, added: 2 },
       { id: "bad", status: "failed", error: "HTTP 503" },
     ]);
-    expect(outcome.message).toBe("Found 2 matching offers (2 new) from 1 source; 1 failed.");
+    expect(outcome.message).toBe("Found 2 matching offers (2 new) from 1 source; 1 failed. Classified 2 offers.");
+    expect(fakeClassify).toHaveBeenCalledWith(expect.any(Function), [0.7, 1]);
     expect(reports.length).toBeGreaterThan(2);
+  });
+
+  it("keeps the fetch results when classification fails", async () => {
+    const outcome = await runSearch(
+      query,
+      async () => {},
+      [source("good", async () => [makeJob("Frontend Developer")])],
+      async () => {
+        throw new Error("db locked");
+      },
+    );
+    expect(outcome.message).toMatch(/^Found 1 matching offers .* Classification failed: db locked$/);
   });
 
   it("fails the task when every source fails", async () => {

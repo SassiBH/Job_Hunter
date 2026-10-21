@@ -1,11 +1,24 @@
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { countryName } from "@/lib/classify/geo";
+import type { Arrangement, Evidence, RemoteScopeKind, TriState, WorkMode } from "@/lib/classify/types";
 import type { SourceRef } from "@/lib/search/store";
+
+const WORK_MODES = ["local", "remote", "relocation", "unknown"] as const;
+const TRI = ["yes", "no", "unknown"] as const;
 
 export const JobListParams = z.object({
   q: z.string().trim().max(200).default(""),
   source: z.string().trim().default(""),
+  workMode: z.enum(WORK_MODES).optional().catch(undefined),
+  visa: z.enum(TRI).optional().catch(undefined),
+  country: z.string().trim().toUpperCase().max(2).default(""),
+  /** Hide remote offers whose location restriction excludes your home country. */
+  hideIneligible: z
+    .enum(["0", "1"])
+    .default("0")
+    .transform((v) => v === "1"),
   /** Only offers posted within this many days; 0 = any time. */
   postedWithinDays: z.coerce.number().int().min(0).max(365).default(0),
   page: z.coerce.number().int().min(1).default(1),
@@ -33,10 +46,26 @@ export interface JobSummary {
   remoteHint: boolean | null;
   visaHint: boolean | null;
   snippet: string;
+  workMode: WorkMode | null;
+  arrangement: Arrangement | null;
+  country: string | null;
+  countryName: string | null;
+  remoteScope: RemoteScopeKind | null;
+  remoteRegions: string | null;
+  remoteEligible: TriState | null;
+  visaSponsorship: TriState | null;
 }
 
 export interface JobDetail extends JobSummary {
   description: string;
+  evidence: Evidence[];
+  classifiedAt: string | null;
+}
+
+export interface Facet {
+  value: string;
+  label: string;
+  count: number;
 }
 
 export interface JobListResult {
@@ -44,7 +73,7 @@ export interface JobListResult {
   total: number;
   page: number;
   pageSize: number;
-  facets: { sources: { source: string; count: number }[] };
+  facets: { sources: { source: string; count: number }[]; workMode: Facet[]; visa: Facet[]; country: Facet[] };
 }
 
 type Row = Prisma.JobOfferGetPayload<object>;
@@ -70,7 +99,31 @@ function toSummary(row: Row): JobSummary {
     remoteHint: row.remoteHint,
     visaHint: row.visaHint,
     snippet: snippet.length === 240 ? `${snippet}…` : snippet,
+    workMode: row.workMode as WorkMode | null,
+    arrangement: row.arrangement as Arrangement | null,
+    country: row.country,
+    countryName: countryName(row.country),
+    remoteScope: row.remoteScope as RemoteScopeKind | null,
+    remoteRegions: row.remoteRegions,
+    remoteEligible: row.remoteEligible as TriState | null,
+    visaSponsorship: row.visaSponsorship as TriState | null,
   };
+}
+
+const LABELS: Record<string, string> = {
+  local: "Local",
+  remote: "Remote",
+  relocation: "Relocation",
+  unknown: "Unknown",
+  yes: "Sponsors visa",
+  no: "No sponsorship",
+};
+
+function facet<T extends string>(rows: { key: T | null; count: number }[], label: (v: T) => string): Facet[] {
+  return rows
+    .filter((r): r is { key: T; count: number } => r.key !== null)
+    .map((r) => ({ value: r.key, label: label(r.key), count: r.count }))
+    .sort((a, b) => b.count - a.count);
 }
 
 export async function listJobs(params: JobListParams): Promise<JobListResult> {
@@ -87,8 +140,12 @@ export async function listJobs(params: JobListParams): Promise<JobListResult> {
   if (params.postedWithinDays > 0) {
     where.postedAt = { gte: new Date(Date.now() - params.postedWithinDays * 86_400_000) };
   }
+  if (params.workMode) where.workMode = params.workMode;
+  if (params.visa) where.visaSponsorship = params.visa;
+  if (params.country) where.country = params.country;
+  if (params.hideIneligible) where.NOT = { workMode: "remote", remoteEligible: "no" };
 
-  const [rows, total, facets] = await Promise.all([
+  const [rows, total, sources, modes, visas, countries] = await Promise.all([
     db.jobOffer.findMany({
       where,
       orderBy: [{ postedAt: { sort: "desc", nulls: "last" } }, { firstSeenAt: "desc" }],
@@ -97,6 +154,9 @@ export async function listJobs(params: JobListParams): Promise<JobListResult> {
     }),
     db.jobOffer.count({ where }),
     db.jobOffer.groupBy({ by: ["source"], _count: { _all: true } }),
+    db.jobOffer.groupBy({ by: ["workMode"], _count: { _all: true } }),
+    db.jobOffer.groupBy({ by: ["visaSponsorship"], _count: { _all: true } }),
+    db.jobOffer.groupBy({ by: ["country"], _count: { _all: true } }),
   ]);
 
   return {
@@ -105,12 +165,24 @@ export async function listJobs(params: JobListParams): Promise<JobListResult> {
     page: params.page,
     pageSize: params.pageSize,
     facets: {
-      sources: facets.map((f) => ({ source: f.source, count: f._count._all })),
+      sources: sources.map((f) => ({ source: f.source, count: f._count._all })),
+      workMode: facet(modes.map((f) => ({ key: f.workMode, count: f._count._all })), (v) => LABELS[v] ?? v),
+      visa: facet(visas.map((f) => ({ key: f.visaSponsorship, count: f._count._all })), (v) =>
+        v === "unknown" ? "Visa not mentioned / unclear" : (LABELS[v] ?? v),
+      ),
+      country: facet(countries.map((f) => ({ key: f.country, count: f._count._all })), (v) => countryName(v) ?? v),
     },
   };
 }
 
 export async function getJob(id: string): Promise<JobDetail | null> {
   const row = await db.jobOffer.findUnique({ where: { id } });
-  return row ? { ...toSummary(row), description: row.description } : null;
+  return row
+    ? {
+        ...toSummary(row),
+        description: row.description,
+        evidence: (row.evidence as unknown as Evidence[] | null) ?? [],
+        classifiedAt: row.classifiedAt?.toISOString() ?? null,
+      }
+    : null;
 }

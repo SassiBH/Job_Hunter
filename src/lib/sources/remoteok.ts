@@ -25,7 +25,7 @@ const RemoteOkJob = z.object({
 
 /** "Texas, " -> "Texas"; empty -> "Remote". */
 function cleanLocation(location: string | undefined): string {
-  const parts = (location ?? "")
+  const parts = fixMojibake(location ?? "")
     .split(",")
     .map((p) => p.trim())
     .filter(Boolean);

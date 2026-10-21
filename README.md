@@ -2,7 +2,7 @@
 
 Upload your resume, find matching jobs from public job APIs, filter them by work mode (local / remote / relocation with visa sponsorship), and generate a tailored cover letter and resume for each offer. Single-user, runs locally.
 
-> **Status:** Phase 2 of 7 — profile (phase 1) plus job search across Remotive, Remote OK and Arbeitnow, with deduplication, background search with progress, and a results list.
+> **Status:** Phase 3 of 7 — profile, job search across Remotive, Remote OK and Arbeitnow, and work-mode / visa classification with evidence and filters.
 
 ## Stack
 
@@ -60,6 +60,7 @@ src/lib/parsing/    PDF / DOCX text extraction
 src/lib/profile.ts  profile + preferences persistence and extraction
 src/lib/sources/    job source adapters (one file per source), shared HTTP cache, text cleanup
 src/lib/search/     search run, relevance filter, normalization + dedup, storage
+src/lib/classify/   work mode, remote eligibility and visa classification (geo data, rules, Claude fallback)
 src/lib/tasks/      in-process background tasks with progress
 src/lib/jobs/       job list / detail queries
 src/schemas/        Zod schemas shared by forms, API routes and Claude outputs
@@ -84,6 +85,28 @@ All three sources require a link back to the original listing and credit by name
 4. Offers are deduplicated by normalized title + company + location. Gender markers like "(m/w/d)" and legal suffixes like "GmbH" are stripped, and remote offers share one location. A duplicate keeps a link to every source that listed it.
 
 Only one search runs at a time. If the server restarts mid-search, that search is marked as interrupted.
+
+## Classification
+
+Every offer gets these labels, each stored with the sentence or field that justified it, how it was decided, and a confidence level. They are shown on the job detail page.
+
+| Label | Values | How it's decided |
+|---|---|---|
+| Work mode | local, remote, relocation, unknown | Remote: the source's flag, then the location field, then the title, then strong phrases in the description ("fully remote", "remote-first"). A perk like "remote work options" doesn't count. Otherwise the job's country (from the location, using `src/lib/classify/geo.ts`) is compared with your home country: same country is local, another country is relocation. |
+| Who can apply (remote only) | worldwide, restricted, unknown | The location field ("Europe, UTC−1 to UTC+3"), then phrases like "must be based in…", "work from anywhere in…" or "Location: …". "Customers worldwide" doesn't count. |
+| Your eligibility (remote only) | yes, no, unknown | Yes if the scope is worldwide or includes your country, its region (EMEA, MENA, Africa…), or a time zone overlapping yours. |
+| Visa sponsorship | yes, no, unknown | 1. Explicit refusals ("we cannot sponsor", "must already have the right to work"), in English, German and French. A negation earlier in the same clause also flips a positive phrase. 2. The source's flag (Arbeitnow's visa feed). 3. Explicit offers ("visa sponsorship", "Blue Card", "help with your visa"). 4. Claude, for relocation or unknown-location offers whose text mentions the topic without a clear answer (relocation help only, or a yes and a no together). |
+
+About the Claude visa check:
+- **What it sees:** only the sentences that mention the topic, not the whole description.
+- **Quote check:** it must quote the deciding sentence, and the quote is checked against the listing. A quote that isn't found verbatim is shown with a warning and low confidence.
+- **Caching:** answers are cached per listing content.
+- **Limit:** at most 40 checks per run.
+- **Without a key:** ambiguous offers stay "unknown".
+
+Classification runs at the end of every search, again for all offers when you change your home country or city, and on demand with "Re-run classification" on the Jobs page. Only offers whose listing, home location or rules changed are processed. If you change the rules, bump `CLASSIFIER_VERSION` in `src/lib/classify/index.ts`.
+
+The place list in `geo.ts` covers about 100 countries and the cities common in these sources. An unrecognized place gives "unknown", never a guess; add rows to the list as needed.
 
 **Adding a source**
 

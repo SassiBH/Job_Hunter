@@ -1,12 +1,21 @@
 import Link from "next/link";
 import { formatSalary, timeAgo } from "@/lib/format";
 import type { JobSummary } from "@/lib/jobs/query";
+import { ClassificationBadges } from "./ClassificationBadges";
 
-export function Badge({ children, tone = "slate" }: { children: React.ReactNode; tone?: "slate" | "green" | "indigo" }) {
+export function Badge({
+  children,
+  tone = "slate",
+}: {
+  children: React.ReactNode;
+  tone?: "slate" | "green" | "indigo" | "amber" | "red";
+}) {
   const tones = {
     slate: "bg-slate-100 text-slate-700",
     green: "bg-emerald-50 text-emerald-700",
     indigo: "bg-indigo-50 text-indigo-700",
+    amber: "bg-amber-50 text-amber-800",
+    red: "bg-red-50 text-red-700",
   };
   return <span className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${tones[tone]}`}>{children}</span>;
 }
@@ -38,8 +47,7 @@ export function JobCard({ job, nameOf }: { job: JobSummary; nameOf: (id: string)
       </div>
 
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {job.remoteHint === true && <Badge tone="indigo">Remote</Badge>}
-        {job.visaHint === true && <Badge tone="green">Visa sponsorship (source flag)</Badge>}
+        <ClassificationBadges job={job} />
         {salary && <Badge>{salary}</Badge>}
         {job.jobTypes.slice(0, 2).map((t) => (
           <Badge key={t}>{t}</Badge>

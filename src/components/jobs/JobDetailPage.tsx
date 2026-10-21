@@ -6,9 +6,66 @@ import { useEffect, useState } from "react";
 import { Alert, Card, Spinner } from "@/components/ui";
 import { apiFetch } from "@/lib/fetcher";
 import { formatSalary, timeAgo } from "@/lib/format";
+import type { Evidence } from "@/lib/classify/types";
 import type { JobDetail } from "@/lib/jobs/query";
+import { ClassificationBadges } from "./ClassificationBadges";
 import { Badge, SourceLink } from "./JobCard";
 import { useSources } from "./useSources";
+
+const FIELD_LABELS: Record<Evidence["field"], string> = {
+  workMode: "Work mode",
+  arrangement: "Arrangement",
+  country: "Country",
+  remoteScope: "Who can apply",
+  eligibility: "Your eligibility",
+  visa: "Visa sponsorship",
+};
+
+const METHOD_LABELS: Record<Evidence["method"], string> = {
+  api_flag: "source data",
+  location: "location field",
+  title: "job title",
+  description: "description",
+  source_default: "source default",
+  preferences: "your profile",
+  claude: "Claude",
+};
+
+const CONFIDENCE_TONE: Record<Evidence["confidence"], "green" | "amber" | "slate"> = {
+  high: "green",
+  medium: "amber",
+  low: "slate",
+};
+
+/** Every label with the sentence that justified it, so it can be checked. */
+function EvidenceCard({ job }: { job: JobDetail }) {
+  if (!job.classifiedAt) {
+    return (
+      <Card title="Classification">
+        <p className="text-sm text-slate-500">Not classified yet. Run a search or “Re-run classification” on the Jobs page.</p>
+      </Card>
+    );
+  }
+  return (
+    <Card title="Classification" description={`Why each label was assigned · ${timeAgo(job.classifiedAt)}`}>
+      <dl className="space-y-3">
+        {job.evidence.map((e, i) => (
+          <div key={i} className="rounded-md border border-slate-100 bg-slate-50 p-3">
+            <dt className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-medium text-slate-800">{FIELD_LABELS[e.field]}:</span>
+              <span className="text-slate-700">{e.label}</span>
+              <span className="text-xs text-slate-400">via {METHOD_LABELS[e.method]}</span>
+              <Badge tone={CONFIDENCE_TONE[e.confidence]}>{e.confidence} confidence</Badge>
+            </dt>
+            <dd className="mt-1 text-sm text-slate-600">
+              {e.method === "description" || e.method === "claude" ? <q className="italic">{e.text}</q> : e.text}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
 
 export function JobDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -62,9 +119,7 @@ export function JobDetailPage() {
           {job.postedAt ? `Posted ${timeAgo(job.postedAt)}` : `First seen ${timeAgo(job.firstSeenAt)}`}
         </p>
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {job.remoteHint === true && <Badge tone="indigo">Remote</Badge>}
-          {job.remoteHint === false && <Badge>On-site / hybrid (source flag)</Badge>}
-          {job.visaHint === true && <Badge tone="green">Visa sponsorship (source flag)</Badge>}
+          <ClassificationBadges job={job} />
           {salary && <Badge>{salary}</Badge>}
           {job.jobTypes.map((t) => (
             <Badge key={t}>{t}</Badge>
@@ -81,6 +136,8 @@ export function JobDetailPage() {
           ))}
         </ul>
       </Card>
+
+      <EvidenceCard job={job} />
 
       <Card title="Description">
         <div className="whitespace-pre-line text-sm leading-relaxed text-slate-700">

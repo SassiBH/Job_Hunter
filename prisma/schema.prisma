@@ -63,8 +63,25 @@ model JobOffer {
   firstSeenAt    DateTime @default(now())
   lastSeenAt     DateTime @default(now())
 
+  // --- classification (src/lib/classify) ---
+  workMode       String? // local | remote | relocation | unknown
+  arrangement    String? // remote | hybrid | onsite | unknown
+  country        String? // ISO 3166-1 alpha-2 of the job (or of a single-country remote restriction)
+  remoteScope    String? // worldwide | restricted | unknown (remote jobs only)
+  remoteRegions  String? // human-readable scope, e.g. "Europe, UTC−1 to UTC+3"
+  remoteEligible String? // yes | no | unknown (remote jobs only)
+  visaSponsorship String? // yes | no | unknown
+  evidence       Json? // Evidence[]: the sentence behind each label
+  visaAi         Json? // cached Claude visa answer, keyed by content hash
+  classifiedAt   DateTime?
+  // Rules version + content hash + home location; a mismatch means "classify again".
+  classifiedWith String?
+
   @@index([postedAt])
   @@index([source])
+  @@index([workMode])
+  @@index([visaSponsorship])
+  @@index([country])
 }
 
 // Background work (searches now, classification/scoring later).

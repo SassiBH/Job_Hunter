@@ -70,7 +70,7 @@ describe("Remote OK adapter", () => {
       salaryCurrency: null,
       remoteHint: true,
     });
-    expect(jobs[1]).toMatchObject({ location: "Texas", salaryMin: 120000, salaryMax: 150000, salaryCurrency: "USD" });
+    expect(jobs[1]).toMatchObject({ location: "Ciudad de México, Mexico", salaryMin: 120000, salaryMax: 150000, salaryCurrency: "USD" });
   });
 
   it("repairs double-encoded UTF-8 in descriptions", async () => {

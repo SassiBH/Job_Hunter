@@ -1,3 +1,4 @@
+import { classifyStaleOffers, describeStats } from "@/lib/classify";
 import { getPreferences, getProfile } from "@/lib/profile";
 import { getJsonCached } from "@/lib/sources/http";
 import { enabledSources } from "@/lib/sources/registry";
@@ -44,10 +45,14 @@ export async function buildQuery(): Promise<SearchQuery> {
   return query;
 }
 
+/** Share of the progress bar for fetching; classification gets the rest. */
+const FETCH_SHARE = 0.7;
+
 export async function runSearch(
   query: SearchQuery,
   report: Reporter,
   sources: JobSource[] = enabledSources(),
+  classify: typeof classifyStaleOffers = classifyStaleOffers,
 ): Promise<TaskOutcome> {
   if (sources.length === 0) throw new SearchSetupError("All job sources are disabled.");
 
@@ -103,7 +108,7 @@ export async function runSearch(
       }
       done++;
       await report({
-        progress: done / sources.length,
+        progress: FETCH_SHARE * (done / sources.length),
         message: `${done} of ${sources.length} sources done`,
         details: details(),
       });
@@ -117,11 +122,17 @@ export async function runSearch(
   const matched = ok.reduce((n, r) => n + r.matched, 0);
   const added = ok.reduce((n, r) => n + r.added, 0);
   const failed = runs.length - ok.length;
-  return {
-    message:
-      `Found ${matched} matching offers (${added} new) from ${ok.length} source${ok.length === 1 ? "" : "s"}` +
-      (failed ? `; ${failed} failed` : "") +
-      ".",
-    details: details(),
-  };
+  const found =
+    `Found ${matched} matching offers (${added} new) from ${ok.length} source${ok.length === 1 ? "" : "s"}` +
+    (failed ? `; ${failed} failed` : "") +
+    ".";
+
+  // Classification failing shouldn't throw away a successful fetch.
+  let classified: string;
+  try {
+    classified = describeStats(await classify(report, [FETCH_SHARE, 1]));
+  } catch (error) {
+    classified = `Classification failed: ${(error as Error).message}`;
+  }
+  return { message: `${found} ${classified}`, details: details() };
 }

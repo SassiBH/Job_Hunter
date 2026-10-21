@@ -4,10 +4,25 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Input, Select, Spinner } from "@/components/ui";
 import { apiFetch } from "@/lib/fetcher";
-import type { JobListResult } from "@/lib/jobs/query";
+import type { Facet, JobListResult } from "@/lib/jobs/query";
 import { JobCard } from "./JobCard";
-import { SearchPanel } from "./SearchPanel";
+import { ClassifyControl, SearchPanel } from "./SearchPanel";
 import { useSources } from "./useSources";
+
+/** Options with counts; keeps the selected value listed even when its count is 0. */
+function FacetOptions({ facets, selected }: { facets?: Facet[]; selected?: string }) {
+  const list = facets ?? [];
+  return (
+    <>
+      {selected && !list.some((f) => f.value === selected) && <option value={selected}>{selected}</option>}
+      {list.map((f) => (
+        <option key={f.value} value={f.value}>
+          {f.label} ({f.count})
+        </option>
+      ))}
+    </>
+  );
+}
 
 const POSTED_OPTIONS = [
   { value: "0", label: "Any time" },
@@ -26,7 +41,12 @@ export function JobsPage() {
   const q = params.get("q") ?? "";
   const source = params.get("source") ?? "";
   const posted = params.get("posted") ?? "0";
+  const workMode = params.get("mode") ?? "";
+  const visa = params.get("visa") ?? "";
+  const country = params.get("country") ?? "";
+  const hideIneligible = params.get("eligible") === "1";
   const page = Number(params.get("page") ?? "1") || 1;
+  const anyFilter = Boolean(q || source || posted !== "0" || workMode || visa || country || hideIneligible);
 
   const [draftQ, setDraftQ] = useState(q);
   const [reloadKey, setReloadKey] = useState(0);
@@ -38,6 +58,10 @@ export function JobsPage() {
   if (q) apiQuery.set("q", q);
   if (source) apiQuery.set("source", source);
   if (posted !== "0") apiQuery.set("postedWithinDays", posted);
+  if (workMode) apiQuery.set("workMode", workMode);
+  if (visa) apiQuery.set("visa", visa);
+  if (country) apiQuery.set("country", country);
+  if (hideIneligible) apiQuery.set("hideIneligible", "1");
   const requestKey = `${apiQuery}#${reloadKey}`;
 
   const loading = response?.key !== requestKey;
@@ -86,7 +110,7 @@ export function JobsPage() {
 
       <SearchPanel onFinished={reload} />
 
-      <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+      <div className="space-y-3">
         <Input
           type="search"
           aria-label="Filter by title, company or location"
@@ -94,21 +118,47 @@ export function JobsPage() {
           value={draftQ}
           onChange={(e) => setDraftQ(e.target.value)}
         />
-        <Select aria-label="Source" value={source} onChange={(e) => setParams({ source: e.target.value })}>
-          <option value="">All sources</option>
-          {sources.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} ({counts[s.id] ?? 0})
-            </option>
-          ))}
-        </Select>
-        <Select aria-label="Date posted" value={posted} onChange={(e) => setParams({ posted: e.target.value })}>
-          {POSTED_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </Select>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <Select aria-label="Work mode" value={workMode} onChange={(e) => setParams({ mode: e.target.value })}>
+            <option value="">Any work mode</option>
+            <FacetOptions facets={result?.facets.workMode} />
+          </Select>
+          <Select aria-label="Visa sponsorship" value={visa} onChange={(e) => setParams({ visa: e.target.value })}>
+            <option value="">Any visa status</option>
+            <FacetOptions facets={result?.facets.visa} />
+          </Select>
+          <Select aria-label="Country" value={country} onChange={(e) => setParams({ country: e.target.value })}>
+            <option value="">Any country</option>
+            <FacetOptions facets={result?.facets.country} selected={country} />
+          </Select>
+          <Select aria-label="Source" value={source} onChange={(e) => setParams({ source: e.target.value })}>
+            <option value="">All sources</option>
+            {sources.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name} ({counts[s.id] ?? 0})
+              </option>
+            ))}
+          </Select>
+          <Select aria-label="Date posted" value={posted} onChange={(e) => setParams({ posted: e.target.value })}>
+            {POSTED_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            <input
+              type="checkbox"
+              className="size-4 rounded border-slate-300"
+              checked={hideIneligible}
+              onChange={(e) => setParams({ eligible: e.target.checked ? "1" : "" })}
+            />
+            Hide remote jobs I&apos;m not eligible for
+          </label>
+          <ClassifyControl onFinished={reload} />
+        </div>
       </div>
 
       {error && <Alert tone="error">{error}</Alert>}
@@ -119,7 +169,7 @@ export function JobsPage() {
         </p>
       ) : result && result.total === 0 ? (
         <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-          {q || source || posted !== "0"
+          {anyFilter
             ? "No offers match these filters."
             : "No offers yet. Click “Search now” to fetch jobs that match your profile."}
         </p>

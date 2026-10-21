@@ -60,7 +60,7 @@ export const remoteOkFeed = [
     position: "Backend Engineer",
     tags: ["go", "postgres"],
     description: "<p>Go &amp; Postgres</p>",
-    location: "Texas, ",
+    location: "Ciudad de MÃ©xico, Mexico",
     salary_min: 120000,
     salary_max: 150000,
     url: "https://remoteOK.com/remote-jobs/remote-backend-engineer-2",
