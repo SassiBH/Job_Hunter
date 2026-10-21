@@ -12,6 +12,12 @@ import type { StoredProfile } from "@/lib/profile";
 
 type Status = ReturnType<typeof configStatus>;
 
+const PROVIDER_NAMES: Record<Status["provider"], string> = {
+  anthropic: "Claude (Anthropic)",
+  gemini: "Gemini free tier",
+  ollama: "Ollama (local)",
+};
+
 function Dot({ ok }: { ok: boolean }) {
   return <span className={`inline-block size-2 rounded-full ${ok ? "bg-emerald-500" : "bg-slate-300"}`} />;
 }
@@ -54,11 +60,13 @@ export function Dashboard() {
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">Dashboard</h1>
 
-      {!status.anthropic && (
+      {!status.aiReady && (
         <Alert tone="warning">
-          <strong>ANTHROPIC_API_KEY is not set.</strong> Copy <code>.env.example</code> to{" "}
-          <code>.env.local</code>, add your key, and restart <code>npm run dev</code>. Without it, resumes are
-          parsed but not converted into a profile.
+          <strong>No AI provider is set up.</strong> In <code>.env.local</code>, either add{" "}
+          <code>ANTHROPIC_API_KEY</code> (paid), or set <code>AI_PROVIDER=gemini</code> with a free{" "}
+          <code>GEMINI_API_KEY</code> from Google AI Studio, or <code>AI_PROVIDER=ollama</code> to run a model on
+          this computer. Then restart <code>npm run dev</code>. Without AI, search, classification, keyword ranking
+          and the tracker still work.
         </Alert>
       )}
 
@@ -148,7 +156,8 @@ export function Dashboard() {
       <Card title="Configuration" description="Keys are read from .env.local. Optional sources are skipped when their key is missing.">
         <ul className="space-y-2 text-sm">
           <li className="flex items-center gap-2">
-            <Dot ok={status.anthropic} /> Claude API · model <code className="text-xs">{status.model}</code>
+            <Dot ok={status.aiReady} /> AI: {PROVIDER_NAMES[status.provider]} · model <code className="text-xs">{status.model}</code>
+            {status.provider === "ollama" && <span className="text-slate-400">(must be running)</span>}
           </li>
           {Object.entries(status.sources).map(([name, ok]) => (
             <li key={name} className="flex items-center gap-2">

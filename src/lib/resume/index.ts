@@ -2,7 +2,6 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { callStructured } from "@/lib/claude/client";
 import { db } from "@/lib/db";
-import { env } from "@/lib/env";
 import { languageName, isRtl, type LetterLanguage } from "@/lib/letters/languages";
 import { getPreferences, getProfile } from "@/lib/profile";
 import { offerVars } from "@/lib/scoring/claude";
@@ -12,6 +11,7 @@ import { normalizeContent, profileWithIds } from "./ids";
 import { resolveResume, type ResolvedResume } from "./resolve";
 import { TailoredContentSchema, type HonestyFlag, type TailoredContent } from "./schema";
 import { flagId, makeFlag, mergeFlags, REVIEW_FAILED_PATH, textAtPath, validateRules } from "./validate";
+import { providerModel } from "@/lib/claude/providers";
 
 export class ResumeNotFoundError extends Error {
   constructor(what = "Tailored resume") {
@@ -170,7 +170,7 @@ export async function generateResume(offerId: string, language: LetterLanguage):
       flags: [...ruleFlags, ...claudeFlags, ...reviewNote] as unknown as Prisma.InputJsonValue,
       sourceProfile: profile as unknown as Prisma.InputJsonValue,
       profileHash: hash,
-      model: env.ANTHROPIC_MODEL,
+      model: providerModel(),
     },
   });
   return toJson(row, hash);

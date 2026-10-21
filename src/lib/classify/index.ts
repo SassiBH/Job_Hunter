@@ -2,7 +2,6 @@ import { aiConfigured } from "@/lib/claude/providers";
 import { createHash } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { env } from "@/lib/env";
 import { getPreferences } from "@/lib/profile";
 import { getSource } from "@/lib/sources/registry";
 import type { Reporter, TaskOutcome } from "@/lib/tasks/runner";

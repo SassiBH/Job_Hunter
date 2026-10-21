@@ -2,13 +2,13 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { callStructured } from "@/lib/claude/client";
 import { db } from "@/lib/db";
-import { env } from "@/lib/env";
 import { getPreferences, getProfile } from "@/lib/profile";
 import { offerVars } from "@/lib/scoring/claude";
 import { profileForPrompt } from "@/lib/scoring/profile";
 import { emptyProfile, type Profile } from "@/schemas/profile";
 import { findUnsupportedNumbers, type LetterWarning } from "./check";
 import { isRtl, languageName, letterDate, type LetterLanguage, type Tone } from "./languages";
+import { providerModel } from "@/lib/claude/providers";
 
 export const LetterOutputSchema = z.object({
   language: z.string().describe("ISO 639-1 code of the language the letter is written in"),
@@ -132,7 +132,7 @@ export async function generateLetter(offerId: string, tone: Tone, language: Lett
       subject,
       body,
       warnings: warnings as unknown as Prisma.InputJsonValue,
-      model: env.ANTHROPIC_MODEL,
+      model: providerModel(),
     },
   });
   return toLetterJson(row);

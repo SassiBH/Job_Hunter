@@ -16,7 +16,7 @@ interface ScoreStatus {
 
 const selectTask = (body: unknown) => (body as ScoreStatus).task;
 
-const usd = (n: number) => (n < 0.01 ? "< $0.01" : `$${n.toFixed(2)}`);
+const usd = (n: number) => (n === 0 ? "free" : n < 0.01 ? "< $0.01" : `$${n.toFixed(2)}`);
 
 export function ScorePanel({ onFinished }: { onFinished: () => void }) {
   const [estimate, setEstimate] = useState<ScoreEstimate | null>(null);

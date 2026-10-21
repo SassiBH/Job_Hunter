@@ -1,7 +1,7 @@
 import { contentHash } from "@/lib/classify";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { requireAi } from "@/lib/claude/providers";
+import { providerModel, requireAi } from "@/lib/claude/providers";
 import { estimateCostUsd } from "@/lib/claude/pricing";
 import { getPreferences, getProfile } from "@/lib/profile";
 import type { Reporter, TaskOutcome } from "@/lib/tasks/runner";
@@ -95,6 +95,8 @@ export async function estimateScoring(limit = env.SCORE_TOP_N): Promise<ScoreEst
   let cost = 0;
   candidates.forEach((offer, i) => {
     const offerTokens = Math.min(offer.description.length, MAX_DESCRIPTION_CHARS) / CHARS_PER_TOKEN + 100;
+    // Gemini (free tier) and Ollama (local) cost nothing.
+    if (env.AI_PROVIDER !== "anthropic") return;
     cost += estimateCostUsd(env.ANTHROPIC_MODEL, {
       inputTokens: offerTokens,
       outputTokens: OUTPUT_TOKENS,
@@ -107,7 +109,7 @@ export async function estimateScoring(limit = env.SCORE_TOP_N): Promise<ScoreEst
     candidates: candidates.length,
     alreadyScored,
     estimatedCostUsd: Math.round(cost * 10000) / 10000,
-    model: env.ANTHROPIC_MODEL,
+    model: providerModel(),
     limit,
   };
 }
@@ -149,7 +151,7 @@ export async function runScoring(report: Reporter, limit = env.SCORE_TOP_N): Pro
         matchedSkills: result.matchedSkills,
         missingSkills: result.missingSkills,
         explanation: result.explanation,
-        model: env.ANTHROPIC_MODEL,
+        model: providerModel(),
         profileHash: hash,
         offerHash: contentHash(offer),
         createdAt: new Date(),

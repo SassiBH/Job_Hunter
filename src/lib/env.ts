@@ -13,7 +13,7 @@ const EnvSchema = z.object({
   // Which AI to use: anthropic (paid), gemini (free tier) or ollama (local, free).
   AI_PROVIDER: z.enum(["anthropic", "gemini", "ollama"]).default("anthropic"),
   GEMINI_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
+  GEMINI_MODEL: z.string().default("gemini-3.8-flash"),
   OLLAMA_URL: z.string().default("http://localhost:11434"),
   OLLAMA_MODEL: z.string().default("qwen2.5:7b"),
   // How many top keyword matches are sent to Claude for scoring per run.
@@ -63,8 +63,11 @@ export function requireAnthropicKey(): string {
 /** Which integrations are configured, for the status banner. Never exposes values. */
 export function configStatus() {
   return {
-    anthropic: Boolean(env.ANTHROPIC_API_KEY),
-    model: env.ANTHROPIC_MODEL,
+    provider: env.AI_PROVIDER,
+    /** The selected AI provider has what it needs (Ollama only needs to be running). */
+    aiReady:
+      env.AI_PROVIDER === "gemini" ? Boolean(env.GEMINI_API_KEY) : env.AI_PROVIDER === "ollama" ? true : Boolean(env.ANTHROPIC_API_KEY),
+    model: env.AI_PROVIDER === "gemini" ? env.GEMINI_MODEL : env.AI_PROVIDER === "ollama" ? env.OLLAMA_MODEL : env.ANTHROPIC_MODEL,
     sources: {
       adzuna: Boolean(env.ADZUNA_APP_ID && env.ADZUNA_APP_KEY),
       jooble: Boolean(env.JOOBLE_API_KEY),

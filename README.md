@@ -42,8 +42,12 @@ For production use, run `npm run build && npm start`.
 
 | Key | Required | What it does |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Yes | Claude API key; see below |
-| `ANTHROPIC_MODEL` | No (default `claude-sonnet-5-5`) | Model used for every AI task |
+| `AI_PROVIDER` | No (default `anthropic`) | Which AI does the work: `anthropic` (Claude, paid), `gemini` (free tier) or `ollama` (local, free); see "Free AI options" below |
+| `ANTHROPIC_API_KEY` | With `anthropic` | Claude API key; see below |
+| `ANTHROPIC_MODEL` | No (default `claude-sonnet-5-5`) | Claude model used for every AI task |
+| `GEMINI_API_KEY` | With `gemini` | Free key from https://aistudio.google.com/apikey |
+| `GEMINI_MODEL` | No (default `gemini-3.8-flash`) | Any model marked free on https://ai.google.dev/gemini-api/docs/pricing |
+| `OLLAMA_URL` / `OLLAMA_MODEL` | No (defaults `http://localhost:11434`, `qwen2.5:7b`) | Local Ollama server and model |
 | `ANTHROPIC_FALLBACKS` | No (default `default`) | `default` retries a request Claude declines on Anthropic's recommended fallback model; `off` disables this |
 | `SCORE_TOP_N` | No (default `30`) | How many of the best keyword matches Claude scores per run |
 | `JOB_SOURCES_DISABLED` | No | Comma-separated source ids to turn off, e.g. `remoteok,arbeitnow` |
@@ -65,7 +69,26 @@ Typical costs with Claude Sonnet 5.5:
 
 The Usage page shows the actual cost.
 
-Without an Anthropic key, the app still extracts your resume's text (fill the profile by hand), searches and classifies jobs (ambiguous visa cases stay "unknown"), ranks them by keywords, and tracks applications. Claude scoring and letter or resume generation need the key.
+### Free AI options
+
+The Claude API has no free tier. To run the AI features for free, set `AI_PROVIDER` in `.env.local` and restart:
+
+| | Gemini free tier | Ollama (local) |
+|---|---|---|
+| Setup | `AI_PROVIDER=gemini` and `GEMINI_API_KEY=…` from https://aistudio.google.com/apikey (Google account, no card) | Install https://ollama.com, run `ollama pull qwen2.5:7b`, set `AI_PROVIDER=ollama`, keep Ollama running |
+| Cost | Free, within Google's daily limits | Free, no limits |
+| Speed | Fast | Slow without a dedicated graphics card: minutes per cover letter or resume, much longer to score 30 jobs |
+| Quality | Good | Lower; the honesty checks matter more |
+| Privacy | On the free tier, Google uses what you send (your resume, job texts) to improve its products | Nothing leaves your computer |
+
+How the free providers differ from Claude:
+- **Prompts and checks:** they run the same prompts and the same validation. Answers are checked against the same formats, with one retry when the model returns invalid JSON.
+- **Usage page:** their calls are logged with token counts and a cost of $0.
+- **Claude-only features:** prompt caching and the refusal fallback apply only to Claude.
+
+If you hit the Gemini limit, wait (limits reset daily), switch to Ollama, or score fewer jobs per run with `SCORE_TOP_N`.
+
+Without any AI provider, the app still extracts your resume's text (fill the profile by hand), searches and classifies jobs (ambiguous visa cases stay "unknown"), ranks them by keywords, and tracks applications. AI scoring and letter or resume generation need a provider.
 
 ## Scripts
 
