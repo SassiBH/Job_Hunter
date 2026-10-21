@@ -85,6 +85,7 @@ model JobOffer {
   matchScore     Int?
 
   coverLetters   CoverLetter[]
+  resumes        TailoredResume[]
 
   @@index([postedAt])
   @@index([source])
@@ -129,6 +130,29 @@ model CoverLetter {
   edited    Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([offerId, version])
+}
+
+// One version of a resume tailored to an offer. `content` references the
+// profile by ids (roles, bullets, projects...); facts like employers and dates
+// are always read from the profile, never stored here.
+model TailoredResume {
+  id          String   @id @default(cuid())
+  offerId     String
+  offer       JobOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  version     Int
+  language    String // ISO 639-1
+  content     Json // TailoredContent (src/lib/resume/schema.ts)
+  flags       Json // HonestyFlag[]: anything not backed by the profile
+  // Snapshot of the profile this was tailored from: ids refer to it, and the
+  // validator compares against it. profileHash flags later profile edits.
+  sourceProfile Json
+  profileHash String
+  model       String
+  edited      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@unique([offerId, version])
 }

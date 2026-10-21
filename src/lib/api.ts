@@ -3,6 +3,7 @@ import { ClaudeError } from "@/lib/claude/client";
 import { MissingKeyError } from "@/lib/env";
 import { LetterNotFoundError, LetterSetupError } from "@/lib/letters";
 import { RtlPdfUnsupportedError } from "@/lib/letters/export/pdf";
+import { ResumeNotFoundError, ResumeSetupError, UnresolvedFlagsError } from "@/lib/resume";
 import { ResumeParseError } from "@/lib/parsing";
 import { ScoringSetupError } from "@/lib/scoring";
 import { SearchSetupError } from "@/lib/search/run";
@@ -26,11 +27,19 @@ export function errorResponse(error: unknown): Response {
   if (error instanceof MissingKeyError) {
     return body(400, { error: error.message, code: "missing_key", details: { key: error.key } });
   }
-  if (error instanceof SearchSetupError || error instanceof ScoringSetupError || error instanceof LetterSetupError) {
+  if (
+    error instanceof SearchSetupError ||
+    error instanceof ScoringSetupError ||
+    error instanceof LetterSetupError ||
+    error instanceof ResumeSetupError
+  ) {
     return body(400, { error: error.message, code: "setup" });
   }
-  if (error instanceof LetterNotFoundError) {
+  if (error instanceof LetterNotFoundError || error instanceof ResumeNotFoundError) {
     return body(404, { error: error.message, code: "not_found" });
+  }
+  if (error instanceof UnresolvedFlagsError) {
+    return body(409, { error: error.message, code: "unresolved_flags" });
   }
   if (error instanceof RtlPdfUnsupportedError) {
     return body(400, { error: error.message, code: "use_print_view" });

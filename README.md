@@ -2,7 +2,7 @@
 
 Upload your resume, find matching jobs from public job APIs, filter them by work mode (local / remote / relocation with visa sponsorship), and generate a tailored cover letter and resume for each offer. Single-user, runs locally.
 
-> **Status:** Phase 5 of 7 — profile, job search, work-mode / visa classification, match scoring, and cover letters with DOCX / PDF export.
+> **Status:** Phase 6 of 7 — profile, job search, work-mode / visa classification, match scoring, cover letters, and tailored resumes with an honesty validator.
 
 ## Stack
 
@@ -65,6 +65,7 @@ src/lib/search/     search run, relevance filter, normalization + dedup, storage
 src/lib/classify/   work mode, remote eligibility and visa classification (geo data, rules, Claude fallback)
 src/lib/scoring/    BM25 keyword pre-filter and Claude match scoring
 src/lib/letters/    cover letter generation, honesty check, DOCX / PDF export
+src/lib/resume/     resume tailoring, honesty validator, DOCX / PDF export
 src/lib/tasks/      in-process background tasks with progress
 src/lib/jobs/       job list / detail queries
 src/schemas/        Zod schemas shared by forms, API routes and Claude outputs
@@ -152,6 +153,32 @@ Each generation is saved as a new version, and you can edit any version in the b
   - *Arabic and other right-to-left languages:* "PDF (print view)" opens an A4 page; choose "Save as PDF" in the print dialog. The PDF library mis-orders mixed Arabic/Latin lines, while browsers lay them out correctly.
 
 The sender block (your location, email, phone, LinkedIn) comes from your profile's contact details, and the date is formatted in the letter's language.
+
+## Tailored resumes
+
+Open a job and click **Tailored resume**. Claude reorders and rewords your experience for the posting, uses the posting's terminology where it truthfully applies (for ATS keyword matching), and orders your skills by relevance. Each generation is a new version.
+
+**How honesty is enforced:**
+1. **By construction.**
+   - Claude sees your profile with an id on every role, bullet, project, degree and certification. It returns rewritten text, plus the source bullet ids for every bullet.
+   - Employers, roles, dates, institutions and degrees are never taken from Claude's answer; they always come from your profile. Each version stores a snapshot of the profile it was made from.
+2. **Rule-based validator** (`src/lib/resume/validate.ts`). It flags:
+   - **Bullets without a source:** a bullet that cites no source bullet, or one from a different role.
+   - **Numbers:** a number that isn't in the bullet's source, or isn't in your profile at all.
+   - **Tools and terms:** technical terms that aren't in your profile. That means acronyms, CamelCase names, names with `.`, `#` or `+`, and known tool names. The flag says when a term was copied from the job posting.
+   - **Skills:** skills that aren't yours.
+   - **Headline seniority:** a seniority word ("Senior", "Lead"…) that isn't in your titles or target titles.
+
+   Ordinary words in any language aren't flagged, so translation and rephrasing don't raise false alarms.
+3. **Claude review** (`prompts/validate-honesty.md`). A second, separate call compares the result with your original profile and reports inflated claims, e.g. "contributed" → "led", added responsibilities, or moved achievements. Each reported quote is checked to really exist in the resume.
+
+Flags are listed at the top of the page. Fix the text (flags are re-checked on save) or dismiss a flag if it's actually true; then consider adding that fact to your profile. **Export is blocked until every flag is resolved.**
+
+**Compare and edit:**
+- **Compare:** shows your profile and the tailored version side by side, with word-level changes highlighted and the source of each bullet.
+- **Edit:** lets you change the headline, summary, skills and bullets, and include or exclude roles, projects, education and certifications.
+
+**Export:** single-column, ATS-friendly Word and PDF, with real text and standard section headings in the resume's language. There are no tables, columns, images or headers/footers. Right-to-left resumes use the print view for PDF, as cover letters do.
 
 ## Known issues
 

@@ -17,7 +17,8 @@ export class RtlPdfUnsupportedError extends Error {
 
 let fontsRegistered = false;
 
-function registerFonts() {
+/** Register Noto Sans with react-pdf once (shared by letters and resumes). */
+export function registerPdfFonts() {
   if (fontsRegistered) return;
   // Noto Sans covers Latin (incl. Central European), Greek and Cyrillic.
   const dir = path.join(process.cwd(), "node_modules", "@expo-google-fonts", "noto-sans");
@@ -45,7 +46,7 @@ const styles = StyleSheet.create({
 
 export async function letterToPdf(letter: LetterJson, header: LetterHeader): Promise<Buffer> {
   if (letter.rtl) throw new RtlPdfUnsupportedError();
-  registerFonts();
+  registerPdfFonts();
   const doc = h(
     Document,
     { title: letter.subject, author: header.senderName, creator: "AI Job Hunter" },
