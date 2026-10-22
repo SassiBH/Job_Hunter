@@ -46,8 +46,7 @@ function MatchCard({ job }: { job: JobDetail }) {
       <Card title="Match">
         <p className="text-sm text-muted">
           Not scored by AI yet
-          {job.prefilterScore != null && ` (keyword relevance ${Math.round(job.prefilterScore)}%)`}. Use “Score top
-          matches” on the Jobs page.
+          {job.prefilterScore != null && ` (keyword relevance ${Math.round(job.prefilterScore)}%)`}. The AI scores the best matches after each search.
         </p>
       </Card>
     );

@@ -67,6 +67,12 @@ export function JobsPage() {
   // Each response is tagged with the request it answers; loading = no answer for the current one.
   const [response, setResponse] = useState<{ key: string; result?: JobListResult; error?: string } | null>(null);
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+  // Remount the scoring panel after a search so it picks up the scoring task the search started.
+  const [searchRuns, setSearchRuns] = useState(0);
+  const searchFinished = useCallback(() => {
+    reload();
+    setSearchRuns((n) => n + 1);
+  }, [reload]);
 
   const apiQuery = new URLSearchParams({ page: String(page), pageSize: "20" });
   if (q) apiQuery.set("q", q);
@@ -124,8 +130,8 @@ export function JobsPage() {
     <div className="space-y-6">
       <PageHeader icon={Briefcase} title="Jobs" description="Search, filter and score offers that match your profile." />
 
-      <SearchPanel onFinished={reload} />
-      <ScorePanel onFinished={reload} />
+      <SearchPanel onFinished={searchFinished} />
+      <ScorePanel key={searchRuns} onFinished={reload} />
 
       <div className="space-y-3">
         <Input

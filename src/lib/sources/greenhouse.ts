@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { env } from "@/lib/env";
-import { htmlToText, parseDate } from "./text";
+import { htmlToText, parseDate, slugToName } from "./text";
 import { SourceFormatError, type JobSource, type NormalizedJob } from "./types";
 
 // Greenhouse public job boards: https://developers.greenhouse.io/job-board.html
@@ -21,7 +21,6 @@ const GreenhouseJob = z.object({
   departments: z.array(z.object({ name: z.string() })).optional(),
 });
 
-const titleCase = (slug: string) => slug.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
 export function mapGreenhouseJob(input: unknown, board: string): NormalizedJob | null {
   const parsed = GreenhouseJob.safeParse(input);
@@ -32,7 +31,7 @@ export function mapGreenhouseJob(input: unknown, board: string): NormalizedJob |
     source: "greenhouse",
     externalId: `${board}:${job.id}`,
     title: job.title.trim(),
-    company: job.company_name?.trim() || titleCase(board),
+    company: job.company_name?.trim() || slugToName(board),
     location,
     // Greenhouse returns the HTML entity-escaped; htmlToText unescapes it.
     description: htmlToText(job.content ?? ""),

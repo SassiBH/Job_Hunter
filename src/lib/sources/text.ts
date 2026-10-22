@@ -116,3 +116,8 @@ export function cleanTags(tags: unknown): string[] {
   }
   return out;
 }
+
+/** "acme-corp" -> "Acme Corp", for company boards that don't return a company name. */
+export function slugToName(slug: string): string {
+  return slug.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}

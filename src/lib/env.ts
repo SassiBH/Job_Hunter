@@ -36,9 +36,13 @@ const EnvSchema = z.object({
   RAPIDAPI_KEY: z.string().optional(),
   // Comma-separated source ids to turn off, e.g. "remoteok,arbeitnow".
   JOB_SOURCES_DISABLED: commaList,
-  // Company job boards to follow: slugs from boards.greenhouse.io/<slug> and jobs.lever.co/<slug>.
+  // Company job boards to follow: slugs from boards.greenhouse.io/<slug>, jobs.lever.co/<slug>,
+  // jobs.ashbyhq.com/<slug>, <slug>.recruitee.com and jobs.smartrecruiters.com/<Company>.
   GREENHOUSE_BOARDS: commaList,
   LEVER_BOARDS: commaList,
+  ASHBY_BOARDS: commaList,
+  RECRUITEE_BOARDS: commaList,
+  SMARTRECRUITERS_COMPANIES: commaList,
 });
 
 export type Env = z.infer<typeof EnvSchema>;

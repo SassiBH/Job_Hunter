@@ -142,12 +142,18 @@ tests/              Vitest tests
 | [Remote OK](https://remoteok.com) | Remote | none | Latest ~100 listings. Cached 1 h. |
 | [We Work Remotely](https://weworkremotely.com) | Remote | none | Public RSS feed, latest ~100 jobs. Country restrictions are kept for eligibility. Cached 1 h. |
 | [Himalayas](https://himalayas.app) | Remote | none | Search API, one request per target title (up to 3, 20 results each). Location and time-zone restrictions are used for eligibility. Cached 6 h. |
+| [Jobicy](https://jobicy.com) | Remote | none | Search API, one request per target title (up to 3, 50 results each). Hourly salaries are shown as text. Cached 6 h. |
+| [Working Nomads](https://www.workingnomads.com) | Remote | none | One JSON feed of the latest ~40–50 remote jobs (no search). Cached 3 h. |
 | [Arbeitnow](https://www.arbeitnow.com) | Visa / Europe | none | First 2 pages (300 jobs each) of the regular feed and of the `visa_sponsorship=true` feed. Jobs from the visa feed are flagged "Visa sponsorship (source flag)". Cached 1 h. |
+| [Landing.jobs](https://landing.jobs) | Visa / Europe | none | European tech jobs (Portugal, Spain, Germany, Netherlands…), up to 4 pages of 50. Jobs whose company pays relocation are tagged "Relocation paid" and say so in the description. Cached 6 h. |
 | [Adzuna](https://www.adzuna.com) | General | `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` | One request per target title × country (up to 3 × 3), for countries Adzuna covers (UK, US, DE, FR, NL, ES, IT, PL…; not Tunisia). Descriptions are snippets. Adzuna's own salary estimates aren't shown as offered salaries. Cached 6 h. |
 | [Jooble](https://jooble.org) | General | `JOOBLE_API_KEY` | One request per title × country (up to 3 × 3). Descriptions are snippets. Cached 6 h. |
 | [JSearch](https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch) | General (LinkedIn, Indeed… via Google for Jobs) | `RAPIDAPI_KEY` | Capped at 2 titles × 2 countries per search and cached 12 h, because the free plan has a small monthly quota. |
 | Greenhouse | Company boards | `GREENHOUSE_BOARDS` | Every open job at the listed companies. Large boards can take ~30 s; the time limit is 90 s. Cached 6 h. |
 | Lever | Company boards | `LEVER_BOARDS` | Same, for companies on Lever. The workplace type (remote / hybrid / on-site) is used for classification. |
+| Ashby | Company boards | `ASHBY_BOARDS` | Same, for companies on Ashby (`jobs.ashbyhq.com/<slug>`), e.g. `ramp`. Includes the salary range when the company publishes it. |
+| Recruitee | Company boards | `RECRUITEE_BOARDS` | Same, for companies on Recruitee (`<slug>.recruitee.com`), e.g. `bunq`. |
+| SmartRecruiters | Company boards | `SMARTRECRUITERS_COMPANIES` | For large employers (`jobs.smartrecruiters.com/<Company>`, e.g. `BoschGroup`; case matters). Searched by target title (up to 3 × 10), then one request per posting for its description. |
 
 A source is skipped and listed as disabled when its key or company list is missing; see `/api/sources` or the Dashboard. Every offer links back to the original listing ("View on …"), as these sources' terms ask.
 
@@ -190,7 +196,7 @@ Scoring runs in two stages, to keep Claude costs low.
 
 **1. Keyword pre-filter (free).** A local BM25 ranking compares every offer with your profile. Target titles count most, then hard skills and your current title, then recent roles, project technologies and certifications. It runs after every search and whenever you save your profile. "Best match first" uses it for offers Claude hasn't scored yet; the card shows it as "keywords N%".
 
-**2. Claude scoring (on demand).** "Score top N" on the Jobs page sends the best keyword matches not yet scored to Claude. The default is 30 (`SCORE_TOP_N`), and the panel shows an estimated cost first.
+**2. AI scoring (automatic).** When a search finishes, the AI scores the best keyword matches not yet scored, in the background; there is nothing to click. The default is 30 per search (`SCORE_TOP_N`). The Jobs page shows its progress, and the list refreshes when it's done.
 
 Each answer has:
 - a score from 0 to 100,
@@ -280,6 +286,7 @@ None of the tests call Claude or the job APIs.
 ## Not implemented
 
 - **Relocate.me:** it has no public API or feed (see Job sources).
+- **The Muse** (its API blocks requests) and **DevITjobs** (its API now redirects to a sign-up page).
 
 ## Known issues
 

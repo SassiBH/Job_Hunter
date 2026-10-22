@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { countryName } from "@/lib/classify/geo";
 import { env } from "@/lib/env";
-import { cleanTags, htmlToText, parseDate } from "./text";
+import { cleanTags, htmlToText, parseDate, slugToName } from "./text";
 import type { JobSource, NormalizedJob } from "./types";
 
 // Lever public postings API: https://github.com/lever/postings-api
@@ -31,7 +31,6 @@ const LeverPosting = z.object({
     .optional(),
 });
 
-const titleCase = (slug: string) => slug.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
 export function mapLeverPosting(input: unknown, board: string): NormalizedJob | null {
   const parsed = LeverPosting.safeParse(input);
@@ -46,7 +45,7 @@ export function mapLeverPosting(input: unknown, board: string): NormalizedJob | 
     source: "lever",
     externalId: `${board}:${p.id}`,
     title: p.text.trim(),
-    company: titleCase(board),
+    company: slugToName(board),
     location: location || "Not specified",
     description: [p.descriptionPlain ?? "", ...sections, p.additionalPlain ?? ""].map((s) => s.trim()).filter(Boolean).join("\n\n"),
     url: p.hostedUrl,

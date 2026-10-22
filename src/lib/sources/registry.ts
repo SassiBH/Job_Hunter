@@ -1,15 +1,21 @@
 import { env } from "@/lib/env";
 import { adzuna } from "./adzuna";
 import { arbeitnow } from "./arbeitnow";
+import { ashby } from "./ashby";
 import { greenhouse } from "./greenhouse";
 import { himalayas } from "./himalayas";
+import { jobicy } from "./jobicy";
 import { jooble } from "./jooble";
 import { jsearch } from "./jsearch";
+import { landingjobs } from "./landingjobs";
 import { lever } from "./lever";
+import { recruitee } from "./recruitee";
 import { remoteok } from "./remoteok";
 import { remotive } from "./remotive";
+import { smartrecruiters } from "./smartrecruiters";
 import type { JobSource } from "./types";
 import { weworkremotely } from "./weworkremotely";
+import { workingnomads } from "./workingnomads";
 
 /** Every known source. Add new adapters here. */
 export const ALL_SOURCES: JobSource[] = [
@@ -18,8 +24,11 @@ export const ALL_SOURCES: JobSource[] = [
   remoteok,
   weworkremotely,
   himalayas,
+  jobicy,
+  workingnomads,
   // Visa / Europe (no key)
   arbeitnow,
+  landingjobs,
   // General search APIs (key needed; skipped without one)
   adzuna,
   jooble,
@@ -27,6 +36,9 @@ export const ALL_SOURCES: JobSource[] = [
   // Company boards (configure company slugs)
   greenhouse,
   lever,
+  ashby,
+  recruitee,
+  smartrecruiters,
 ];
 
 export interface SourceStatus {

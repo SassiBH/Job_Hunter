@@ -3,11 +3,10 @@ import { contentHash } from "@/lib/classify";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { providerModel, requireAi } from "@/lib/claude/providers";
-import { estimateCostUsd } from "@/lib/claude/pricing";
 import { getPreferences, getProfile } from "@/lib/profile";
 import type { Reporter, TaskOutcome } from "@/lib/tasks/runner";
 import { bm25, normalizeScores } from "./bm25";
-import { MAX_DESCRIPTION_CHARS, scoreWithClaude } from "./claude";
+import { scoreWithClaude } from "./claude";
 import { offerTokens, profileForPrompt, profileHash, profileQuery } from "./profile";
 
 const CLAUDE_CONCURRENCY = 3;
@@ -85,47 +84,6 @@ export async function selectCandidates(limit: number, currentProfileHash: string
     .slice(0, limit);
 }
 
-export interface ScoreEstimate {
-  candidates: number;
-  alreadyScored: number;
-  estimatedCostUsd: number;
-  model: string;
-  limit: number;
-}
-
-// Rough token estimates: ~4 characters per token, ~700 output tokens per score
-// (including low-effort thinking). Shown to the user as an estimate only.
-const CHARS_PER_TOKEN = 4;
-const PROMPT_OVERHEAD_TOKENS = 600;
-const OUTPUT_TOKENS = 700;
-
-export async function estimateScoring(limit = env.SCORE_TOP_N): Promise<ScoreEstimate> {
-  const { profile, prefs, hash } = await loadProfile();
-  const candidates = await selectCandidates(limit, hash);
-  const alreadyScored = await db.matchScore.count({ where: { profileHash: hash, offer: { userId: currentUserId() } } });
-  const systemTokens = PROMPT_OVERHEAD_TOKENS + profileForPrompt(profile, prefs).length / CHARS_PER_TOKEN;
-  let cost = 0;
-  candidates.forEach((offer, i) => {
-    const offerTokens = Math.min(offer.description.length, MAX_DESCRIPTION_CHARS) / CHARS_PER_TOKEN + 100;
-    // Gemini (free tier) and Ollama (local) cost nothing.
-    if (env.AI_PROVIDER !== "anthropic") return;
-    cost += estimateCostUsd(env.ANTHROPIC_MODEL, {
-      inputTokens: offerTokens,
-      outputTokens: OUTPUT_TOKENS,
-      // First call writes the cached profile, the rest read it.
-      cacheWriteTokens: i === 0 ? systemTokens : 0,
-      cacheReadTokens: i === 0 ? 0 : systemTokens,
-    });
-  });
-  return {
-    candidates: candidates.length,
-    alreadyScored,
-    estimatedCostUsd: Math.round(cost * 10000) / 10000,
-    model: providerModel(),
-    limit,
-  };
-}
-
 async function mapLimit<T>(items: T[], limit: number, fn: (item: T, index: number) => Promise<void>) {
   let next = 0;
   await Promise.all(
@@ -150,7 +108,7 @@ export async function runScoring(report: Reporter, limit = env.SCORE_TOP_N): Pro
   let done = 0;
   let fatal: Error | null = null;
   const errors: string[] = [];
-  await report({ progress: 0.05, message: `Scoring ${candidates.length} offers with Claude…` });
+  await report({ progress: 0.05, message: `Scoring ${candidates.length} offers…` });
 
   // Score the first offer alone so it writes the profile to the prompt cache
   // before the parallel calls start reading it.
