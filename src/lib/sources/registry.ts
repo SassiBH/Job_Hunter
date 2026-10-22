@@ -7,12 +7,15 @@ import { himalayas } from "./himalayas";
 import { jobicy } from "./jobicy";
 import { jooble } from "./jooble";
 import { jsearch } from "./jsearch";
+import { keejob } from "./keejob";
 import { landingjobs } from "./landingjobs";
 import { lever } from "./lever";
 import { recruitee } from "./recruitee";
 import { remoteok } from "./remoteok";
 import { remotive } from "./remotive";
 import { smartrecruiters } from "./smartrecruiters";
+import { tanitjobs } from "./tanitjobs";
+import { tunisietravail } from "./tunisietravail";
 import type { JobSource } from "./types";
 import { weworkremotely } from "./weworkremotely";
 import { workingnomads } from "./workingnomads";
@@ -29,6 +32,10 @@ export const ALL_SOURCES: JobSource[] = [
   // Visa / Europe (no key)
   arbeitnow,
   landingjobs,
+  // Tunisia (no key)
+  tanitjobs,
+  keejob,
+  tunisietravail,
   // General search APIs (key needed; skipped without one)
   adzuna,
   jooble,

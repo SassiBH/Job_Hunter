@@ -145,6 +145,9 @@ tests/              Vitest tests
 | [Working Nomads](https://www.workingnomads.com) | Remote | none | One JSON feed of the latest ~40–50 remote jobs (no search). Cached 3 h. |
 | [Arbeitnow](https://www.arbeitnow.com) | Visa / Europe | none | First 2 pages (300 jobs each) of the regular feed and of the `visa_sponsorship=true` feed. Jobs from the visa feed are flagged "Visa sponsorship (source flag)". Cached 1 h. |
 | [Landing.jobs](https://landing.jobs) | Visa / Europe | none | European tech jobs (Portugal, Spain, Germany, Netherlands…), up to 4 pages of 50. Jobs whose company pays relocation are tagged "Relocation paid" and say so in the description. Cached 6 h. |
+| [Tanitjobs](https://www.tanitjobs.com) | Tunisia | none | No API, and its RSS feed has only the 10 newest offers, so the first page of its keyword search is read, once per target title (up to 3). Descriptions are the short excerpts shown on the search page. Cached 6 h. |
+| [Keejob](https://www.keejob.com) | Tunisia | none | Every active offer from `llms-full.txt` (one request). Offers that match your profile (up to 20) get their full description from the offer's Markdown page, cached 24 h. List cached 6 h. |
+| [Tunisie Travail](https://www.tunisietravail.net) | Tunisia | none | WordPress API search, one request per target title (up to 3, 30 newest each). Place and job family come from the post's categories; posts about jobs abroad keep that country as the location. Cached 6 h. |
 | [Adzuna](https://www.adzuna.com) | General | `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` | One request per target title × country (up to 3 × 3), for countries Adzuna covers (UK, US, DE, FR, NL, ES, IT, PL…; not Tunisia). Descriptions are snippets. Adzuna's own salary estimates aren't shown as offered salaries. Cached 6 h. |
 | [Jooble](https://jooble.org) | General | `JOOBLE_API_KEY` | One request per title × country (up to 3 × 3). Descriptions are snippets. Cached 6 h. |
 | [JSearch](https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch) | General (LinkedIn, Indeed… via Google for Jobs) | `RAPIDAPI_KEY` | Capped at 2 titles × 2 countries per search and cached 12 h, because the free plan has a small monthly quota. |
@@ -156,7 +159,7 @@ tests/              Vitest tests
 
 A source is skipped and listed as disabled when its key or company list is missing; see `/api/sources` or the Dashboard. Every offer links back to the original listing ("View on …"), as these sources' terms ask.
 
-Not verified against a live key yet: **Jooble** and **JSearch**. Their public documentation can't be read without an account, so their adapters follow the standard request and response formats and parse every field defensively; a different format shows up as a clear error for that source. **Adzuna** follows its published documentation. **Relocate.me** is not included: it has no public API or feed, and scraping its pages was out of scope.
+Not verified against a live key yet: **Jooble** and **JSearch**. Their public documentation can't be read without an account, so their adapters follow the standard request and response formats and parse every field defensively; a different format shows up as a clear error for that source. **Adzuna** follows its published documentation. **Tanitjobs** is read from its HTML search page, so a site redesign shows up as a "the search page has no job list" error for that source.
 
 **Choosing the kind of offer:** above the list, pick **Local** (jobs in your home country), **Remote** or **Relocation** (jobs in the countries you'd move to, set in your search preferences), or **All offers**. Each shows how many offers it has, and the choice stays in the URL.
 
@@ -265,8 +268,7 @@ None of the tests call Claude or the job APIs.
 
 ## Not implemented
 
-- **LinkedIn:** it has no public jobs API and its terms forbid scraping. Instead, the Jobs page has "Also search on LinkedIn" links that open LinkedIn's own search, pre-filled with your target titles and the kind of offer you chose. LinkedIn listings can also come in through **JSearch** (Google for Jobs) with a free `RAPIDAPI_KEY`.
-- **Relocate.me:** it has no public API or feed (see Job sources).
+- **LinkedIn, Welcome to the Jungle and Relocate.me:** LinkedIn has no public jobs API and its terms forbid scraping, Welcome to the Jungle blocks automated requests, and Relocate.me has no API or feed and builds its job list in the browser. Instead, the Jobs page has a collapsible "Also search on…" card whose links open each site's own search, pre-filled with your target titles and the kind of offer you chose (Welcome to the Jungle is hidden for local offers, Relocate.me shows only for relocation). LinkedIn listings can also come in through **JSearch** (Google for Jobs) with a free `RAPIDAPI_KEY`.
 - **The Muse** (its API blocks requests) and **DevITjobs** (its API now redirects to a sign-up page).
 
 ## Known issues

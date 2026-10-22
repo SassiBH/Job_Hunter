@@ -9,7 +9,7 @@ import { apiFetch } from "@/lib/fetcher";
 import type { Facet, JobListResult } from "@/lib/jobs/query";
 import type { Preferences } from "@/schemas/preferences";
 import { JobCard } from "./JobCard";
-import { LinkedInCard } from "./LinkedInCard";
+import { ExternalSearchCard } from "./ExternalSearchCard";
 import { ClassifyControl, SearchPanel } from "./SearchPanel";
 import { useSources } from "./useSources";
 import { WorkModeTabs, type WorkModeChoice } from "./WorkModeTabs";
@@ -252,7 +252,7 @@ export function JobsPage() {
         )
       )}
 
-      <LinkedInCard prefs={prefs} mode={workMode} />
+      <ExternalSearchCard prefs={prefs} mode={workMode} />
     </div>
   );
 }

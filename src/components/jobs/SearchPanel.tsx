@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Alert, Button, Card, Spinner } from "@/components/ui";
 import { timeAgo } from "@/lib/format";
@@ -12,6 +13,18 @@ const statusStyle: Record<SourceRun["status"], string> = {
   ok: "text-success",
   failed: "text-danger",
 };
+
+/** One line for the collapsed source list: "19 sources · 12 new offers · 2 failed". */
+export function runSummary(runs: SourceRun[]): string {
+  const active = runs.filter((r) => r.status === "pending" || r.status === "running").length;
+  const failed = runs.filter((r) => r.status === "failed").length;
+  const added = runs.reduce((sum, r) => sum + (r.status === "ok" ? r.added : 0), 0);
+  return [
+    `${runs.length} sources`,
+    active ? `${active} still searching` : `${added} new ${added === 1 ? "offer" : "offers"}`,
+    ...(failed ? [`${failed} failed`] : []),
+  ].join(" · ");
+}
 
 export function ProgressBar({ value }: { value: number }) {
   return (
@@ -69,20 +82,26 @@ export function SearchPanel({ onFinished }: { onFinished: () => void }) {
           </p>
 
           {runs.length > 0 && (
-            <ul className="divide-y divide-line rounded-md border border-line text-sm">
-              {runs.map((run) => (
-                <li key={run.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
-                  <span className="font-medium">{run.name}</span>
-                  <span className={`flex items-center gap-2 ${statusStyle[run.status]}`}>
-                    {run.status === "running" && <Spinner className="size-3" />}
-                    {run.status === "ok" && `${run.matched} of ${run.fetched} match · ${run.added} new`}
-                    {run.status === "failed" && run.error}
-                    {(run.status === "pending" || run.status === "running") && run.status}
-                  </span>
-                  {run.notes.length > 0 && <span className="w-full text-xs text-warn">{run.notes.join(" · ")}</span>}
-                </li>
-              ))}
-            </ul>
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-fg [&::-webkit-details-marker]:hidden">
+                <ChevronRight className="size-4 text-faint transition-transform group-open:rotate-90" aria-hidden />
+                {runSummary(runs)}
+              </summary>
+              <ul className="mt-2 divide-y divide-line rounded-md border border-line text-sm">
+                {runs.map((run) => (
+                  <li key={run.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
+                    <span className="font-medium">{run.name}</span>
+                    <span className={`flex items-center gap-2 ${statusStyle[run.status]}`}>
+                      {run.status === "running" && <Spinner className="size-3" />}
+                      {run.status === "ok" && `${run.matched} of ${run.fetched} match · ${run.added} new`}
+                      {run.status === "failed" && run.error}
+                      {(run.status === "pending" || run.status === "running") && run.status}
+                    </span>
+                    {run.notes.length > 0 && <span className="w-full text-xs text-warn">{run.notes.join(" · ")}</span>}
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
         </div>
       )}

@@ -1,7 +1,7 @@
 // Common contract for job sources. To add a source, implement JobSource in a
 // new file in this folder and register it in registry.ts.
 
-export type SourceCategory = "remote" | "visa" | "general" | "company";
+export type SourceCategory = "remote" | "visa" | "local" | "general" | "company";
 
 export interface SearchQuery {
   /** Target job titles from the search preferences. */
