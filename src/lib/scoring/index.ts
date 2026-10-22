@@ -193,8 +193,8 @@ export async function runScoring(report: Reporter, limit = env.SCORE_TOP_N): Pro
   const stoppedEarly = fatal ? ` Stopped early: ${(fatal as Error).message}` : "";
   return {
     message:
-      `Scored ${scored} offer${scored === 1 ? "" : "s"} with Claude` +
+      `Scored ${scored} offer${scored === 1 ? "" : "s"}` +
       (errors.length ? `; ${errors.length} failed (${errors[0]})` : "") +
-      `.${stoppedEarly} See the Usage page for the actual cost.`,
+      `.${stoppedEarly}`,
   };
 }

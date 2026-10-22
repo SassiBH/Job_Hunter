@@ -75,12 +75,7 @@ export function ScorePanel({ onFinished }: { onFinished: () => void }) {
           {running && <ProgressBar value={task.progress} />}
           <p className="text-sm text-muted">
             {task.status === "failed" ? <span className="text-danger">Scoring failed: {task.error}</span> : task.message}
-            {task.finishedAt && <span className="text-faint"> · {timeAgo(task.finishedAt)}</span>}{" "}
-            {task.status === "succeeded" && (
-              <Link href="/usage" className="text-primary hover:underline">
-                Usage
-              </Link>
-            )}
+            {task.finishedAt && <span className="text-faint"> · {timeAgo(task.finishedAt)}</span>}
           </p>
         </div>
       )}

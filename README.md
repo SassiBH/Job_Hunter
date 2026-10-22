@@ -14,7 +14,7 @@ Upload your resume, find matching jobs from public job APIs, filter them by work
    - Export both to Word and PDF.
 6. **Track:** follow each application from Saved through Applied, Interview, Offer or Rejected, with notes, dates and the exact documents you sent.
 
-Each user signs in to their own private workspace and uses their own free Gemini key (or an AI the server shares). Every AI call is logged with its token count and estimated cost (Usage page).
+Each user signs in to their own private workspace and uses their own free Gemini key (or an AI the server shares).
 
 **Appearance:** light, dark, or follow the system setting (the user menu or Settings → Appearance; saved per browser). The app logo is `public/logo.jpg`; the header mark and favicons are cropped from it (`public/logo-mark.png`, `src/app/icon.png`, `src/app/apple-icon.png`). Colors are theme tokens in `src/app/globals.css`.
 
@@ -78,7 +78,6 @@ Sharing is off by default, so a server key is never used for other users by acci
 How the providers compare:
 - **Prompts and checks:** all of them run the same prompts and the same validation. Answers are checked against the same formats, with one retry when a model returns invalid JSON.
 - **Claude-only features:** prompt caching and the refusal fallback.
-- **Usage page:** Gemini and Ollama calls are logged with a cost of $0.
 
 Without any AI, the app still extracts your resume's text (fill the profile by hand), searches and classifies jobs (ambiguous visa cases stay "unknown"), ranks them by keywords, and tracks applications.
 
@@ -206,7 +205,7 @@ How it handles quality, cost and safety:
 - **Skipped offers:** remote jobs you're not eligible for and jobs abroad that say they don't sponsor visas.
 - **Outdated scores:** a score is tied to your profile and to the listing's content. If either changes, the score is shown as outdated (*) and re-scored on the next run.
 
-The prompt is `prompts/score-match.md`. The real cost of each run is on the Usage page.
+The prompt is `prompts/score-match.md`.
 
 ## Cover letters
 
@@ -303,4 +302,4 @@ Each file in `prompts/` has a `<!-- system -->` section followed by a `<!-- user
 
 ## Token usage and cost
 
-Every Claude call is logged in the `ClaudeUsage` table with its token counts and estimated cost. You can see totals on the **Usage** page. Prices are in `src/lib/claude/pricing.ts`; update them if Anthropic's pricing changes.
+Every AI call is still logged in the `ClaudeUsage` table with its token counts and estimated cost (Gemini and Ollama calls cost $0). There is no Usage page; the scoring panel shows the estimated cost before a Claude run. Prices are in `src/lib/claude/pricing.ts`; update them if Anthropic's pricing changes.

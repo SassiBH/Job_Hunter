@@ -2,7 +2,6 @@
 
 import {
   Briefcase,
-  ChartColumn,
   ChevronDown,
   ClipboardList,
   LayoutDashboard,
@@ -24,7 +23,6 @@ const links = [
   { href: "/jobs", label: "Jobs", Icon: Briefcase },
   { href: "/applications", label: "Applications", Icon: ClipboardList },
   { href: "/profile", label: "Profile", Icon: UserRound },
-  { href: "/usage", label: "Usage", Icon: ChartColumn },
 ];
 
 interface Me {
