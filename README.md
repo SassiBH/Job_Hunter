@@ -159,6 +159,8 @@ A source is skipped and listed as disabled when its key or company list is missi
 
 Not verified against a live key yet: **Jooble** and **JSearch**. Their public documentation can't be read without an account, so their adapters follow the standard request and response formats and parse every field defensively; a different format shows up as a clear error for that source. **Adzuna** follows its published documentation. **Relocate.me** is not included: it has no public API or feed, and scraping its pages was out of scope.
 
+**Choosing the kind of offer:** above the list, pick **Local** (jobs in your home country), **Remote** or **Relocation** (jobs in the countries you'd move to, set in your search preferences), or **All offers**. Each shows how many offers it has, and the choice stays in the URL.
+
 **How a search works**
 
 1. Click **Search now** on the Jobs page. The search runs in the background, and the page polls its progress per source.
@@ -285,6 +287,7 @@ None of the tests call Claude or the job APIs.
 
 ## Not implemented
 
+- **LinkedIn:** it has no public jobs API and its terms forbid scraping. Instead, the Jobs page has "Also search on LinkedIn" links that open LinkedIn's own search, pre-filled with your target titles and the kind of offer you chose. LinkedIn listings can also come in through **JSearch** (Google for Jobs) with a free `RAPIDAPI_KEY`.
 - **Relocate.me:** it has no public API or feed (see Job sources).
 - **The Muse** (its API blocks requests) and **DevITjobs** (its API now redirects to a sign-up page).
 

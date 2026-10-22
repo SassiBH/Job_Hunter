@@ -1,15 +1,19 @@
 "use client";
 
 import { Briefcase } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Input, PageHeader, Select, Skeleton, Spinner } from "@/components/ui";
 import { apiFetch } from "@/lib/fetcher";
 import type { Facet, JobListResult } from "@/lib/jobs/query";
+import type { Preferences } from "@/schemas/preferences";
 import { JobCard } from "./JobCard";
+import { LinkedInCard } from "./LinkedInCard";
 import { ScorePanel } from "./ScorePanel";
 import { ClassifyControl, SearchPanel } from "./SearchPanel";
 import { useSources } from "./useSources";
+import { WorkModeTabs, type WorkModeChoice } from "./WorkModeTabs";
 
 /** Options with counts; keeps the selected value listed even when its count is 0. */
 function FacetOptions({ facets, selected }: { facets?: Facet[]; selected?: string }) {
@@ -50,7 +54,8 @@ export function JobsPage() {
   const q = params.get("q") ?? "";
   const source = params.get("source") ?? "";
   const posted = params.get("posted") ?? "0";
-  const workMode = params.get("mode") ?? "";
+  const modeParam = params.get("mode");
+  const workMode: WorkModeChoice = modeParam === "local" || modeParam === "remote" || modeParam === "relocation" ? modeParam : "";
   const visa = params.get("visa") ?? "";
   const country = params.get("country") ?? "";
   // Hidden by default: a job you can't apply to shouldn't top "best match".
@@ -63,6 +68,12 @@ export function JobsPage() {
   );
 
   const [draftQ, setDraftQ] = useState(q);
+  const [prefs, setPrefs] = useState<Preferences | null>(null);
+  useEffect(() => {
+    apiFetch<Preferences>("/api/preferences")
+      .then(setPrefs)
+      .catch(() => setPrefs(null));
+  }, []);
   const [reloadKey, setReloadKey] = useState(0);
   // Each response is tagged with the request it answers; loading = no answer for the current one.
   const [response, setResponse] = useState<{ key: string; result?: JobListResult; error?: string } | null>(null);
@@ -134,6 +145,21 @@ export function JobsPage() {
       <ScorePanel key={searchRuns} onFinished={reload} />
 
       <div className="space-y-3">
+        <WorkModeTabs
+          value={workMode}
+          onChange={(mode) => setParams({ mode })}
+          facets={result?.facets.workMode}
+          homeCountry={prefs?.homeCountry}
+        />
+        {workMode === "relocation" && prefs && prefs.relocationCountries.length === 0 && (
+          <Alert tone="info">
+            Relocation offers are jobs in the countries you&apos;d move to, and you haven&apos;t listed any yet.{" "}
+            <Link href="/profile" className="font-medium underline">
+              Add relocation countries
+            </Link>{" "}
+            in your search preferences, then search again.
+          </Alert>
+        )}
         <Input
           type="search"
           aria-label="Filter by title, company or location"
@@ -152,10 +178,6 @@ export function JobsPage() {
                 {o.label}
               </option>
             ))}
-          </Select>
-          <Select aria-label="Work mode" value={workMode} onChange={(e) => setParams({ mode: e.target.value })}>
-            <option value="">Any work mode</option>
-            <FacetOptions facets={result?.facets.workMode} />
           </Select>
           <Select aria-label="Visa sponsorship" value={visa} onChange={(e) => setParams({ visa: e.target.value })}>
             <option value="">Any visa status</option>
@@ -237,6 +259,8 @@ export function JobsPage() {
           </>
         )
       )}
+
+      <LinkedInCard prefs={prefs} mode={workMode} />
     </div>
   );
 }
