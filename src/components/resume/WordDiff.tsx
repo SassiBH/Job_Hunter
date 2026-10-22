@@ -13,10 +13,10 @@ export function WordDiff({ original, tailored, side }: { original: string; tailo
       {parts.map((part, i) => {
         if (side === "original") {
           if (part.added) return null;
-          if (part.removed) return <del key={i} className="bg-rose-50 text-rose-700 decoration-rose-400">{part.value}</del>;
+          if (part.removed) return <del key={i} className="bg-danger-soft text-danger decoration-danger">{part.value}</del>;
         } else {
           if (part.removed) return null;
-          if (part.added) return <ins key={i} className="bg-emerald-50 text-emerald-800 no-underline">{part.value}</ins>;
+          if (part.added) return <ins key={i} className="bg-success-soft text-success no-underline">{part.value}</ins>;
         }
         return <span key={i}>{part.value}</span>;
       })}

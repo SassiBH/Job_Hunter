@@ -1,8 +1,9 @@
 "use client";
 
+import { ClipboardList } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Alert, Spinner } from "@/components/ui";
+import { Alert, PageHeader, PageSkeleton } from "@/components/ui";
 import type { ApplicationJson } from "@/lib/applications";
 import { STATUS_LABELS, STATUSES, type Status } from "@/lib/applications/status";
 import { apiFetch } from "@/lib/fetcher";
@@ -22,9 +23,7 @@ export function ApplicationsPage() {
   if (error) return <Alert tone="error">{error}</Alert>;
   if (!apps) {
     return (
-      <p className="flex items-center gap-2 text-sm text-slate-500">
-        <Spinner /> Loading…
-      </p>
+      <PageSkeleton />
     );
   }
 
@@ -36,8 +35,8 @@ export function ApplicationsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Applications</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <PageHeader icon={ClipboardList} title="Applications" />
+        <p className="mt-1 text-sm text-muted">
           Track offers from saved to offer. Marking one as Applied attaches the latest cover letter and resume, so you
           keep what you sent.
         </p>
@@ -52,7 +51,7 @@ export function ApplicationsPage() {
             aria-selected={filter === s}
             onClick={() => setFilter(s)}
             className={`whitespace-nowrap rounded-md px-3 py-1.5 text-sm ${
-              filter === s ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100"
+              filter === s ? "bg-primary text-on-primary" : "text-muted hover:bg-surface-2"
             }`}
           >
             {s === "all" ? "All" : STATUS_LABELS[s]} <span className="opacity-70">({s === "all" ? apps.length : counts[s]})</span>
@@ -61,15 +60,15 @@ export function ApplicationsPage() {
       </div>
 
       {apps.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+        <p className="rounded-lg border border-dashed border-line-strong p-8 text-center text-sm text-muted">
           Nothing tracked yet. Open a job and click{" "}
-          <Link href="/jobs" className="font-medium text-indigo-600 hover:underline">
+          <Link href="/jobs" className="font-medium text-primary hover:underline">
             Save to tracker
           </Link>
           .
         </p>
       ) : shown.length === 0 ? (
-        <p className="text-sm text-slate-500">No applications with this status.</p>
+        <p className="text-sm text-muted">No applications with this status.</p>
       ) : (
         <ul className="space-y-3">
           {shown.map((app) => (

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { hashPassword, verifyPassword } from "./crypto";
+import { MAX_LENGTH, passwordProblems } from "./password";
 
 export class AuthError extends Error {
   constructor(message: string, public readonly status = 400) {
@@ -12,7 +13,7 @@ export class AuthError extends Error {
 
 export const Credentials = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address").max(200),
-  password: z.string().min(8, "Use at least 8 characters").max(200),
+  password: z.string().max(MAX_LENGTH, `At most ${MAX_LENGTH} characters`),
   name: z.string().trim().max(100).optional(),
 });
 
@@ -49,6 +50,8 @@ function recordFailure(keys: string[]) {
  */
 export async function register(input: z.input<typeof Credentials>) {
   const { email, password, name } = Credentials.parse(input);
+  const problems = passwordProblems(password, email);
+  if (problems.length) throw new AuthError(`Choose a stronger password: ${problems.join("; ").toLowerCase()}.`, 400);
   const userCount = await db.user.count();
   if (userCount > 0 && !env.ALLOW_SIGNUP) throw new AuthError("Sign-up is closed on this server.", 403);
   if (await db.user.findUnique({ where: { email } })) throw new AuthError("An account with this email already exists.", 409);
@@ -82,4 +85,20 @@ export async function login(input: { email: string; password: string }, ip: stri
 
 export function clientIp(request: Request): string {
   return request.headers.get("x-forwarded-for")?.split(",")[0].trim() || request.headers.get("x-real-ip") || "local";
+}
+
+/**
+ * Change the password after checking the current one. Signs out every other
+ * session (other browsers/devices); the current one stays signed in.
+ */
+export async function changePassword(userId: string, current: string, next: string, keepSessionId: string | null) {
+  const user = await db.user.findUnique({ where: { id: userId } });
+  if (!user || !(await verifyPassword(current, user.passwordHash))) throw new AuthError("Your current password is wrong.", 400);
+  if (current === next) throw new AuthError("The new password must be different from the current one.", 400);
+  const problems = passwordProblems(next, user.email);
+  if (problems.length) throw new AuthError(`Choose a stronger password: ${problems.join("; ").toLowerCase()}.`, 400);
+  await db.$transaction([
+    db.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(next) } }),
+    db.session.deleteMany({ where: { userId, ...(keepSessionId ? { NOT: { id: keepSessionId } } : {}) } }),
+  ]);
 }

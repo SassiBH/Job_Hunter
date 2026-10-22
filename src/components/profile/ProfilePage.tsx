@@ -1,7 +1,8 @@
 "use client";
 
+import { UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Spinner } from "@/components/ui";
+import { Alert, Button, Card, PageHeader, Spinner } from "@/components/ui";
 import { apiFetch, jsonInit } from "@/lib/fetcher";
 import type { StoredProfile } from "@/lib/profile";
 import { defaultPreferences, type Preferences } from "@/schemas/preferences";
@@ -104,7 +105,7 @@ export function ProfilePage() {
 
   if (loading) {
     return (
-      <p className="flex items-center gap-2 text-sm text-slate-500">
+      <p className="flex items-center gap-2 text-sm text-muted">
         <Spinner /> Loading profile…
       </p>
     );
@@ -113,8 +114,8 @@ export function ProfilePage() {
   return (
     <div className="space-y-6 pb-24">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Profile</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <PageHeader icon={UserRound} title="Profile" />
+        <p className="mt-1 text-sm text-muted">
           Everything generated later (scores, cover letters, tailored resumes) is based on this profile, so make
           sure it is accurate.
         </p>
@@ -142,10 +143,10 @@ export function ProfilePage() {
       {stored?.rawResumeText && (
         <Card>
           <details>
-            <summary className="cursor-pointer text-sm font-medium text-slate-700">
+            <summary className="cursor-pointer text-sm font-medium text-fg">
               Show text extracted from the resume
             </summary>
-            <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-50 p-3 text-xs text-slate-700">
+            <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap rounded bg-surface-2 p-3 text-xs text-fg">
               {stored.rawResumeText}
             </pre>
           </details>
@@ -155,9 +156,9 @@ export function ProfilePage() {
       <PreferencesEditor prefs={prefs} onChange={edit(setPrefs)} />
       <ProfileEditor profile={profile} onChange={edit(setProfile)} />
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white/95 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
-          <span className="text-sm text-slate-500">
+          <span className="text-sm text-muted">
             {dirty ? "Unsaved changes" : stored ? `Saved ${new Date(stored.updatedAt).toLocaleString()}` : "Not saved yet"}
           </span>
           <Button onClick={save} disabled={saving || uploading || !dirty}>

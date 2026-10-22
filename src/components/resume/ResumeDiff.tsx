@@ -13,12 +13,12 @@ type Mode = "compare" | "edit";
 function Row({ original, tailored }: { original: ReactNode; tailored: ReactNode }) {
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      <div className="rounded-md bg-slate-50 p-3 text-sm text-slate-700">
-        <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-slate-400 md:hidden">Original</p>
+      <div className="rounded-md bg-surface-2 p-3 text-sm text-fg">
+        <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-faint md:hidden">Original</p>
         {original}
       </div>
-      <div className="rounded-md border border-slate-200 p-3 text-sm">
-        <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-slate-400 md:hidden">Tailored</p>
+      <div className="rounded-md border border-line p-3 text-sm">
+        <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-faint md:hidden">Tailored</p>
         {tailored}
       </div>
     </div>
@@ -28,8 +28,8 @@ function Row({ original, tailored }: { original: ReactNode; tailored: ReactNode 
 function ColumnHeads() {
   return (
     <div className="hidden gap-3 md:grid md:grid-cols-2">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Original (your profile)</p>
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Tailored</p>
+      <p className="text-xs font-medium uppercase tracking-wide text-muted">Original (your profile)</p>
+      <p className="text-xs font-medium uppercase tracking-wide text-muted">Tailored</p>
     </div>
   );
 }
@@ -54,7 +54,7 @@ export function ResumeDiff({
   const set = <K extends keyof TailoredContent>(key: K, value: TailoredContent[K]) => onChange({ ...content, [key]: value });
   const edit = mode === "edit";
   const dir = rtl ? "rtl" : "ltr";
-  const flagClass = (path: string) => (flagged(flags, path) ? "ring-2 ring-amber-300 rounded" : "");
+  const flagClass = (path: string) => (flagged(flags, path) ? "ring-2 ring-warn/50 rounded" : "");
 
   const updateExp = (i: number, patch: Partial<TailoredContent["experience"][number]>) =>
     set("experience", content.experience.map((e, j) => (j === i ? { ...e, ...patch } : e)));
@@ -77,7 +77,7 @@ export function ResumeDiff({
             }
           />
           <Row
-            original={profile.summary ? <WordDiff original={profile.summary} tailored={content.summary} side="original" /> : <span className="text-slate-400">No summary in your profile</span>}
+            original={profile.summary ? <WordDiff original={profile.summary} tailored={content.summary} side="original" /> : <span className="text-faint">No summary in your profile</span>}
             tailored={
               edit ? (
                 <TextArea dir={dir} rows={5} value={content.summary} onChange={(e) => set("summary", e.target.value)} />
@@ -98,7 +98,7 @@ export function ResumeDiff({
               {[...profile.skills.hard, ...profile.skills.soft].map((s) => {
                 const kept = content.skills.some((t) => t.toLowerCase() === s.toLowerCase());
                 return (
-                  <span key={s} className={`rounded px-2 py-0.5 text-xs ${kept ? "bg-slate-200" : "bg-slate-100 text-slate-400 line-through"}`}>
+                  <span key={s} className={`rounded px-2 py-0.5 text-xs ${kept ? "bg-chip" : "bg-surface-2 text-faint line-through"}`}>
                     {s}
                   </span>
                 );
@@ -113,7 +113,7 @@ export function ResumeDiff({
                 {content.skills.map((s) => {
                   const bad = flags.some((f) => !f.dismissed && f.path === "skills" && f.text === s);
                   return (
-                    <span key={s} className={`rounded px-2 py-0.5 text-xs ${bad ? "bg-amber-100 text-amber-900 ring-1 ring-amber-300" : "bg-indigo-50 text-indigo-800"}`}>
+                    <span key={s} className={`rounded px-2 py-0.5 text-xs ${bad ? "bg-warn-soft text-warn ring-1 ring-warn/50" : "bg-primary-soft text-primary-strong"}`}>
                       {s}
                     </span>
                   );
@@ -134,17 +134,17 @@ export function ResumeDiff({
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold">
                     {role.role} — {role.company}{" "}
-                    <span className="font-normal text-slate-500">
+                    <span className="font-normal text-muted">
                       {role.startDate} – {role.endDate}
                     </span>
                   </p>
                   {edit ? (
-                    <label className="flex items-center gap-2 text-xs text-slate-600">
+                    <label className="flex items-center gap-2 text-xs text-muted">
                       <input type="checkbox" checked={t.include} onChange={(e) => updateExp(i, { include: e.target.checked })} />
                       Include in resume
                     </label>
                   ) : (
-                    !t.include && <span className="text-xs text-slate-500">Left out of this version</span>
+                    !t.include && <span className="text-xs text-muted">Left out of this version</span>
                   )}
                 </div>
                 <Row
@@ -152,7 +152,7 @@ export function ResumeDiff({
                     <ul className="list-disc space-y-1 ps-4">
                       {role.achievements.map((a, j) => (
                         <li key={j}>
-                          <span className="text-[10px] text-slate-400">#{j + 1} </span>
+                          <span className="text-[10px] text-faint">#{j + 1} </span>
                           {a}
                         </li>
                       ))}
@@ -192,7 +192,7 @@ export function ResumeDiff({
                             ) : (
                               <WordDiff original={sourceText} tailored={b.text} side="tailored" />
                             )}
-                            <span className="ms-1 text-[10px] text-slate-400">
+                            <span className="ms-1 text-[10px] text-faint">
                               {sources.length ? `from #${sources.join(", #")}` : "no source in your profile"}
                             </span>
                           </li>
@@ -229,7 +229,7 @@ export function ResumeDiff({
                   <div className="mb-1 flex items-center justify-between gap-2">
                     <p className="font-medium">{original.name}</p>
                     {edit ? (
-                      <label className="flex items-center gap-2 text-xs text-slate-600">
+                      <label className="flex items-center gap-2 text-xs text-muted">
                         <input
                           type="checkbox"
                           checked={p.include}
@@ -238,7 +238,7 @@ export function ResumeDiff({
                         Include
                       </label>
                     ) : (
-                      !p.include && <span className="text-xs text-slate-500">Left out</span>
+                      !p.include && <span className="text-xs text-muted">Left out</span>
                     )}
                   </div>
                   <Row
@@ -272,9 +272,9 @@ export function ResumeDiff({
                 <ul key={key} className="space-y-1">
                   {items.map((item, k) => (
                     <li key={item.id} className="flex items-center justify-between gap-2">
-                      <span className={item.include ? "" : "text-slate-400 line-through"}>{label(k)}</span>
+                      <span className={item.include ? "" : "text-faint line-through"}>{label(k)}</span>
                       {edit && (
-                        <label className="flex items-center gap-2 text-xs text-slate-600">
+                        <label className="flex items-center gap-2 text-xs text-muted">
                           <input
                             type="checkbox"
                             checked={item.include}

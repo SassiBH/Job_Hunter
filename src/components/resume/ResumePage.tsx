@@ -1,9 +1,10 @@
 "use client";
 
+import { FileUser } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Field, Select, Spinner } from "@/components/ui";
+import { Alert, Button, Card, Field, PageHeader, PageSkeleton, Select, Spinner } from "@/components/ui";
 import { apiFetch, jsonInit } from "@/lib/fetcher";
 import { timeAgo } from "@/lib/format";
 import type { JobDetail } from "@/lib/jobs/query";
@@ -110,9 +111,7 @@ export function ResumePage() {
     return notice ? (
       <Alert tone="error">{notice.text}</Alert>
     ) : (
-      <p className="flex items-center gap-2 text-sm text-slate-500">
-        <Spinner /> Loading…
-      </p>
+      <PageSkeleton />
     );
   }
 
@@ -121,11 +120,11 @@ export function ResumePage() {
   return (
     <div className="space-y-6 pb-24">
       <div>
-        <Link href={`/jobs/${offerId}`} className="text-sm text-indigo-600 hover:underline">
+        <Link href={`/jobs/${offerId}`} className="text-sm text-primary hover:underline">
           ← {job.title}
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold">Tailored resume</h1>
-        <p className="text-sm text-slate-500">
+        <div className="mt-2"><PageHeader icon={FileUser} title="Tailored resume" /></div>
+        <p className="text-sm text-muted">
           {job.company} · {job.location}
         </p>
       </div>
@@ -134,7 +133,7 @@ export function ResumePage() {
 
       <Card
         title={resumes.length ? "Tailor another version" : "Tailor your resume to this job"}
-        description="Claude reorders and rewords your experience for this posting. It can't add employers, dates or degrees; anything else it adds is flagged."
+        description="The AI reorders and rewords your experience for this posting. It can't add employers, dates or degrees; anything else it adds is flagged."
       >
         <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
           <Field label="Language">
@@ -150,7 +149,7 @@ export function ResumePage() {
             {generating && <Spinner />} {generating ? "Tailoring…" : resumes.length ? "Generate new version" : "Tailor resume"}
           </Button>
         </div>
-        {generating && <p className="mt-3 text-sm text-slate-500">Tailoring and a separate honesty review: usually 30–90 seconds.</p>}
+        {generating && <p className="mt-3 text-sm text-muted">Tailoring and a separate honesty review: usually 30–90 seconds.</p>}
       </Card>
 
       {selected && draft && (
@@ -161,7 +160,7 @@ export function ResumePage() {
                 Version {selected.version} · {selected.languageName}
                 {selected.edited ? " · edited" : ""}
               </p>
-              <p className="text-xs text-slate-500">Created {timeAgo(selected.createdAt)}</p>
+              <p className="text-xs text-muted">Created {timeAgo(selected.createdAt)}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {resumes.length > 1 && (
@@ -179,7 +178,7 @@ export function ResumePage() {
                   ))}
                 </Select>
               )}
-              <div className="inline-flex rounded-md border border-slate-300 p-0.5" role="tablist">
+              <div className="inline-flex rounded-md border border-line-strong p-0.5" role="tablist">
                 {(["compare", "edit"] as const).map((m) => (
                   <button
                     key={m}
@@ -187,7 +186,7 @@ export function ResumePage() {
                     role="tab"
                     aria-selected={mode === m}
                     onClick={() => setMode(m)}
-                    className={`rounded px-3 py-1 text-sm ${mode === m ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                    className={`rounded px-3 py-1 text-sm ${mode === m ? "bg-primary text-on-primary" : "text-muted hover:bg-surface-2"}`}
                   >
                     {m === "compare" ? "Compare" : "Edit"}
                   </button>
@@ -203,7 +202,7 @@ export function ResumePage() {
           )}
 
           <FlagsPanel flags={selected.flags} profile={selected.sourceProfile} disabled={dirty} onToggle={toggleFlag} />
-          {dirty && <p className="-mt-4 text-xs text-amber-700">Save your edits to update the honesty check.</p>}
+          {dirty && <p className="-mt-4 text-xs text-warn">Save your edits to update the honesty check.</p>}
 
           <ResumeDiff
             profile={selected.sourceProfile}
@@ -217,7 +216,7 @@ export function ResumePage() {
             }}
           />
 
-          <div className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white/95 backdrop-blur">
+          <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/90 backdrop-blur">
             <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-3">
               <div className="flex gap-2">
                 <Button onClick={save} disabled={!dirty || saving}>
@@ -230,7 +229,7 @@ export function ResumePage() {
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {exportBlocked && <span className="text-xs text-slate-500">{exportBlocked}</span>}
+                {exportBlocked && <span className="text-xs text-muted">{exportBlocked}</span>}
                 <ExportLink disabled={!!exportBlocked} href={`/api/resumes/${selected.id}/export?format=docx`}>
                   Word (.docx)
                 </ExportLink>
@@ -252,7 +251,7 @@ export function ResumePage() {
 
 function ExportLink({ href, disabled, newTab, children }: { href: string; disabled: boolean; newTab?: boolean; children: React.ReactNode }) {
   const className =
-    "inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50";
+    "inline-flex items-center rounded-md border border-line-strong bg-surface px-3 py-2 text-sm font-medium text-fg hover:bg-surface-2";
   if (disabled) return <span className={`${className} cursor-not-allowed opacity-50`}>{children}</span>;
   return (
     <a href={href} className={className} {...(newTab ? { target: "_blank", rel: "noopener" } : {})}>

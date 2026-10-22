@@ -1,9 +1,10 @@
 "use client";
 
+import { FileText } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Field, Input, Select, Spinner, TextArea } from "@/components/ui";
+import { Alert, Button, Card, Field, Input, PageHeader, PageSkeleton, Select, Spinner, TextArea } from "@/components/ui";
 import { apiFetch, jsonInit } from "@/lib/fetcher";
 import { timeAgo } from "@/lib/format";
 import type { JobDetail } from "@/lib/jobs/query";
@@ -90,20 +91,18 @@ export function LetterPage() {
     return notice ? (
       <Alert tone="error">{notice.text}</Alert>
     ) : (
-      <p className="flex items-center gap-2 text-sm text-slate-500">
-        <Spinner /> Loading…
-      </p>
+      <PageSkeleton />
     );
   }
 
   return (
     <div className="space-y-6 pb-24">
       <div>
-        <Link href={`/jobs/${offerId}`} className="text-sm text-indigo-600 hover:underline">
+        <Link href={`/jobs/${offerId}`} className="text-sm text-primary hover:underline">
           ← {job.title}
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold">Cover letter</h1>
-        <p className="text-sm text-slate-500">
+        <div className="mt-2"><PageHeader icon={FileText} title="Cover letter" /></div>
+        <p className="text-sm text-muted">
           {job.company} · {job.location}
         </p>
       </div>
@@ -112,7 +111,7 @@ export function LetterPage() {
 
       <Card
         title={letters.length ? "Write another version" : "Write a cover letter"}
-        description="Claude uses only facts from your profile. Each generation is saved as a new version."
+        description="The AI uses only facts from your profile. Each generation is saved as a new version."
       >
         <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <Field label="Tone">
@@ -137,9 +136,9 @@ export function LetterPage() {
             {generating && <Spinner />} {generating ? "Writing…" : letters.length ? "Generate new version" : "Generate"}
           </Button>
         </div>
-        {generating && <p className="mt-3 text-sm text-slate-500">This usually takes 15–40 seconds.</p>}
+        {generating && <p className="mt-3 text-sm text-muted">This usually takes 15–40 seconds.</p>}
         {dirty && selected && !generating && (
-          <p className="mt-3 text-xs text-amber-700">Save or discard your edits before generating a new version.</p>
+          <p className="mt-3 text-xs text-warn">Save or discard your edits before generating a new version.</p>
         )}
       </Card>
 
@@ -204,7 +203,7 @@ export function LetterPage() {
       )}
 
       {selected && (
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white/95 backdrop-blur">
+        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/90 backdrop-blur">
           <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-3">
             <div className="flex gap-2">
               <Button onClick={save} disabled={!dirty || saving}>
@@ -217,7 +216,7 @@ export function LetterPage() {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {dirty && <span className="text-xs text-slate-500">Save before exporting</span>}
+              {dirty && <span className="text-xs text-muted">Save before exporting</span>}
               <ExportLink disabled={dirty} href={`/api/letters/${selected.id}/export?format=docx`}>
                 Word (.docx)
               </ExportLink>
@@ -250,7 +249,7 @@ function ExportLink({
   children: React.ReactNode;
 }) {
   const className =
-    "inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50";
+    "inline-flex items-center rounded-md border border-line-strong bg-surface px-3 py-2 text-sm font-medium text-fg hover:bg-surface-2";
   if (disabled) return <span className={`${className} cursor-not-allowed opacity-50`}>{children}</span>;
   return (
     <a href={href} className={className} {...(newTab ? { target: "_blank", rel: "noopener" } : {})}>

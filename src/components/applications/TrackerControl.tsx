@@ -32,7 +32,7 @@ export function TrackerControl({ offerId }: { offerId: string }) {
     }
   };
 
-  if (app === undefined) return <Spinner className="text-slate-400" />;
+  if (app === undefined) return <Spinner className="text-faint" />;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -51,7 +51,7 @@ export function TrackerControl({ offerId }: { offerId: string }) {
               </option>
             ))}
           </Select>
-          <Link href="/applications" className="text-sm text-indigo-600 hover:underline">
+          <Link href="/applications" className="text-sm text-primary hover:underline">
             Open tracker
           </Link>
         </>
@@ -60,7 +60,7 @@ export function TrackerControl({ offerId }: { offerId: string }) {
           {busy && <Spinner />} Save to tracker
         </Button>
       )}
-      {error && <span className="text-sm text-red-600">{error}</span>}
+      {error && <span className="text-sm text-danger">{error}</span>}
     </div>
   );
 }

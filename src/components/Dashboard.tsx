@@ -1,9 +1,10 @@
 "use client";
 
+import { LayoutDashboard } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ScorePill } from "@/components/jobs/MatchBits";
-import { Alert, Card, Spinner } from "@/components/ui";
+import { Alert, Card, PageHeader, PageSkeleton } from "@/components/ui";
 import { STATUS_LABELS, STATUSES, type Status as AppStatus } from "@/lib/applications/status";
 import type { JobListResult } from "@/lib/jobs/query";
 import type { configStatus } from "@/lib/env";
@@ -19,7 +20,7 @@ const PROVIDER_NAMES: Record<Status["provider"], string> = {
 };
 
 function Dot({ ok }: { ok: boolean }) {
-  return <span className={`inline-block size-2 rounded-full ${ok ? "bg-emerald-500" : "bg-slate-300"}`} />;
+  return <span className={`inline-block size-2 rounded-full ${ok ? "bg-success" : "bg-line-strong"}`} />;
 }
 
 export function Dashboard() {
@@ -48,9 +49,7 @@ export function Dashboard() {
   if (error) return <Alert tone="error">{error}</Alert>;
   if (!status || profile === undefined) {
     return (
-      <p className="flex items-center gap-2 text-sm text-slate-500">
-        <Spinner /> Loading…
-      </p>
+      <PageSkeleton />
     );
   }
 
@@ -58,7 +57,7 @@ export function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Dashboard</h1>
+      <PageHeader icon={LayoutDashboard} title="Dashboard" description="Your job search at a glance." />
 
       {!status.aiReady && (
         <Alert tone="warning">
@@ -76,20 +75,20 @@ export function Dashboard() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="font-medium">{profile.profile.name || "Unnamed"}</p>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-muted">
                 {profile.profile.title && `${profile.profile.title} · `}
                 {profile.profile.experience.length} roles ·{" "}
                 {profile.profile.skills.hard.length} skills
               </p>
             </div>
-            <Link href="/profile" className="text-sm font-medium text-indigo-600 hover:underline">
+            <Link href="/profile" className="text-sm font-medium text-primary hover:underline">
               Edit profile →
             </Link>
           </div>
         ) : (
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted">
             No profile yet.{" "}
-            <Link href="/profile" className="font-medium text-indigo-600 hover:underline">
+            <Link href="/profile" className="font-medium text-primary hover:underline">
               Upload your resume
             </Link>{" "}
             to get started.
@@ -101,16 +100,16 @@ export function Dashboard() {
         <Card
           title="Applications"
           actions={
-            <Link href="/applications" className="text-sm font-medium text-indigo-600 hover:underline">
+            <Link href="/applications" className="text-sm font-medium text-primary hover:underline">
               Open tracker →
             </Link>
           }
         >
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {STATUSES.map((s) => (
-              <div key={s} className="rounded-md border border-slate-200 p-3 text-center">
+              <div key={s} className="rounded-lg border border-line bg-surface-2 p-3 text-center transition-colors hover:border-primary">
                 <p className="text-xl font-semibold tabular-nums">{counts[s]}</p>
-                <p className="text-xs text-slate-500">{STATUS_LABELS[s]}</p>
+                <p className="text-xs text-muted">{STATUS_LABELS[s]}</p>
               </div>
             ))}
           </div>
@@ -121,28 +120,28 @@ export function Dashboard() {
         <Card
           title="Best matches"
           actions={
-            <Link href="/jobs" className="text-sm font-medium text-indigo-600 hover:underline">
+            <Link href="/jobs" className="text-sm font-medium text-primary hover:underline">
               All jobs →
             </Link>
           }
         >
           {top.items.length === 0 ? (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted">
               No offers yet.{" "}
-              <Link href="/jobs" className="font-medium text-indigo-600 hover:underline">
+              <Link href="/jobs" className="font-medium text-primary hover:underline">
                 Run a search
               </Link>
               .
             </p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line">
               {top.items.map((j) => (
                 <li key={j.id} className="flex items-center justify-between gap-3 py-2">
                   <div className="min-w-0">
-                    <Link href={`/jobs/${j.id}`} className="block truncate text-sm font-medium hover:text-indigo-700">
+                    <Link href={`/jobs/${j.id}`} className="block truncate text-sm font-medium hover:text-primary-hover">
                       {j.title}
                     </Link>
-                    <p className="truncate text-xs text-slate-500">
+                    <p className="truncate text-xs text-muted">
                       {j.company} · {j.location}
                     </p>
                   </div>
@@ -158,12 +157,12 @@ export function Dashboard() {
         <ul className="space-y-2 text-sm">
           <li className="flex items-center gap-2">
             <Dot ok={status.aiReady} /> AI: {PROVIDER_NAMES[status.provider]} · model <code className="text-xs">{status.model}</code>
-            {status.provider === "ollama" && <span className="text-slate-400">(must be running)</span>}
+            {status.provider === "ollama" && <span className="text-faint">(must be running)</span>}
           </li>
           {Object.entries(status.sources).map(([name, ok]) => (
             <li key={name} className="flex items-center gap-2">
               <Dot ok={ok} /> <span className="capitalize">{name}</span>
-              <span className="text-slate-400">{ok ? "configured" : "no key (optional)"}</span>
+              <span className="text-faint">{ok ? "configured" : "no key (optional)"}</span>
             </li>
           ))}
         </ul>

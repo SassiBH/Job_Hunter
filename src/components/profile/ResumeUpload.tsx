@@ -28,10 +28,10 @@ export function ResumeUpload({
       description={
         currentFileName ? (
           <>
-            Current file: <span className="font-medium text-slate-700">{currentFileName}</span>
+            Current file: <span className="font-medium text-fg">{currentFileName}</span>
           </>
         ) : (
-          "Upload a PDF or DOCX. Claude extracts it into the editable profile below."
+          "Upload a PDF or DOCX. The AI extracts it into the editable profile below."
         )
       }
     >
@@ -43,20 +43,20 @@ export function ResumeUpload({
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         className={`flex flex-col items-center justify-center gap-3 rounded-md border-2 border-dashed px-4 py-8 text-center transition-colors ${
-          dragging ? "border-indigo-400 bg-indigo-50" : "border-slate-300"
+          dragging ? "border-primary bg-primary-soft" : "border-line-strong"
         }`}
       >
         {busy ? (
-          <p className="flex items-center gap-2 text-sm text-slate-600">
+          <p className="flex items-center gap-2 text-sm text-muted">
             <Spinner /> Reading your resume and extracting the profile. This can take up to a minute…
           </p>
         ) : (
           <>
-            <p className="text-sm text-slate-600">Drag a file here, or</p>
+            <p className="text-sm text-muted">Drag a file here, or</p>
             <Button onClick={() => inputRef.current?.click()}>
               {currentFileName ? "Upload a new resume" : "Choose a file"}
             </Button>
-            <p className="text-xs text-slate-400">PDF or DOCX, up to 10 MB</p>
+            <p className="text-xs text-faint">PDF or DOCX, up to 10 MB</p>
           </>
         )}
         <input

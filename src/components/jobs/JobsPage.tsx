@@ -1,8 +1,9 @@
 "use client";
 
+import { Briefcase } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Input, Select, Spinner } from "@/components/ui";
+import { Alert, Button, Input, PageHeader, Select, Skeleton, Spinner } from "@/components/ui";
 import { apiFetch } from "@/lib/fetcher";
 import type { Facet, JobListResult } from "@/lib/jobs/query";
 import { JobCard } from "./JobCard";
@@ -121,7 +122,7 @@ export function JobsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Jobs</h1>
+      <PageHeader icon={Briefcase} title="Jobs" description="Search, filter and score offers that match your profile." />
 
       <SearchPanel onFinished={reload} />
       <ScorePanel onFinished={reload} />
@@ -175,10 +176,10 @@ export function JobsPage() {
           </Select>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="flex items-center gap-2 text-sm text-slate-600">
+          <label className="flex items-center gap-2 text-sm text-muted">
             <input
               type="checkbox"
-              className="size-4 rounded border-slate-300"
+              className="size-4 rounded border-line-strong"
               checked={hideIneligible}
               onChange={(e) => setParams({ eligible: e.target.checked ? "" : "all" })}
             />
@@ -191,11 +192,13 @@ export function JobsPage() {
       {error && <Alert tone="error">{error}</Alert>}
 
       {loading && !result ? (
-        <p className="flex items-center gap-2 text-sm text-slate-500">
-          <Spinner /> Loading offers…
-        </p>
+        <div className="space-y-3" role="status" aria-label="Loading offers">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-32 w-full rounded-xl" />
+          ))}
+        </div>
       ) : result && result.total === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+        <p className="rounded-lg border border-dashed border-line-strong p-8 text-center text-sm text-muted">
           {anyFilter || result.facets.sources.some((f) => f.count > 0)
             ? "No offers match these filters."
             : "No offers yet. Click “Search now” to fetch jobs that match your profile."}
@@ -203,7 +206,7 @@ export function JobsPage() {
       ) : (
         result && (
           <>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted">
               {result.total} offer{result.total === 1 ? "" : "s"}
               {loading && <Spinner className="ml-2 size-3" />}
             </p>
@@ -217,7 +220,7 @@ export function JobsPage() {
                 <Button variant="secondary" disabled={page <= 1} onClick={() => setParams({ page: String(page - 1) })}>
                   ← Previous
                 </Button>
-                <span className="text-sm text-slate-500">
+                <span className="text-sm text-muted">
                   Page {page} of {pages}
                 </span>
                 <Button variant="secondary" disabled={page >= pages} onClick={() => setParams({ page: String(page + 1) })}>

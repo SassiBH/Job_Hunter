@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Alert, Card, Spinner } from "@/components/ui";
+import { Alert, Card, PageSkeleton } from "@/components/ui";
 import { apiFetch } from "@/lib/fetcher";
 import { formatSalary, timeAgo } from "@/lib/format";
 import type { Evidence } from "@/lib/classify/types";
@@ -44,8 +44,8 @@ function MatchCard({ job }: { job: JobDetail }) {
   if (!m) {
     return (
       <Card title="Match">
-        <p className="text-sm text-slate-500">
-          Not scored by Claude yet
+        <p className="text-sm text-muted">
+          Not scored by AI yet
           {job.prefilterScore != null && ` (keyword relevance ${Math.round(job.prefilterScore)}%)`}. Use “Score top
           matches” on the Jobs page.
         </p>
@@ -55,7 +55,7 @@ function MatchCard({ job }: { job: JobDetail }) {
   return (
     <Card
       title="Match"
-      description={`Scored by Claude ${timeAgo(m.scoredAt)}`}
+      description={`Scored by AI ${timeAgo(m.scoredAt)}`}
       actions={
         <span className={`rounded-lg px-3 py-1.5 text-2xl font-semibold tabular-nums ${scoreTone(m.score)}`}>{m.score}</span>
       }
@@ -65,10 +65,10 @@ function MatchCard({ job }: { job: JobDetail }) {
           <Alert tone="warning">Your profile or this listing changed since this score. It will be re-scored on the next scoring run.</Alert>
         </div>
       )}
-      <p className="text-sm leading-relaxed text-slate-700">{m.explanation}</p>
+      <p className="text-sm leading-relaxed text-fg">{m.explanation}</p>
       {m.matchedSkills.length > 0 && (
         <div className="mt-4">
-          <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-500">You have</p>
+          <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted">You have</p>
           <div className="flex flex-wrap gap-1.5">
             <SkillTags skills={m.matchedSkills} tone="match" />
           </div>
@@ -76,7 +76,7 @@ function MatchCard({ job }: { job: JobDetail }) {
       )}
       {m.missingSkills.length > 0 && (
         <div className="mt-3">
-          <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-500">Missing or not shown in your profile</p>
+          <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted">Missing or not shown in your profile</p>
           <div className="flex flex-wrap gap-1.5">
             <SkillTags skills={m.missingSkills} tone="missing" />
           </div>
@@ -91,7 +91,7 @@ function EvidenceCard({ job }: { job: JobDetail }) {
   if (!job.classifiedAt) {
     return (
       <Card title="Classification">
-        <p className="text-sm text-slate-500">Not classified yet. Run a search or “Re-run classification” on the Jobs page.</p>
+        <p className="text-sm text-muted">Not classified yet. Run a search or “Re-run classification” on the Jobs page.</p>
       </Card>
     );
   }
@@ -99,14 +99,14 @@ function EvidenceCard({ job }: { job: JobDetail }) {
     <Card title="Classification" description={`Why each label was assigned · ${timeAgo(job.classifiedAt)}`}>
       <dl className="space-y-3">
         {job.evidence.map((e, i) => (
-          <div key={i} className="rounded-md border border-slate-100 bg-slate-50 p-3">
+          <div key={i} className="rounded-md border border-line bg-surface-2 p-3">
             <dt className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-medium text-slate-800">{FIELD_LABELS[e.field]}:</span>
-              <span className="text-slate-700">{e.label}</span>
-              <span className="text-xs text-slate-400">via {METHOD_LABELS[e.method]}</span>
+              <span className="font-medium text-fg">{FIELD_LABELS[e.field]}:</span>
+              <span className="text-fg">{e.label}</span>
+              <span className="text-xs text-faint">via {METHOD_LABELS[e.method]}</span>
               <Badge tone={CONFIDENCE_TONE[e.confidence]}>{e.confidence} confidence</Badge>
             </dt>
-            <dd className="mt-1 text-sm text-slate-600">
+            <dd className="mt-1 text-sm text-muted">
               {e.method === "description" || e.method === "claude" ? <q className="italic">{e.text}</q> : e.text}
             </dd>
           </div>
@@ -127,7 +127,7 @@ export function JobDetailPage() {
   }, [id]);
 
   const back = (
-    <Link href="/jobs" className="text-sm text-indigo-600 hover:underline" onClick={(e) => {
+    <Link href="/jobs" className="text-sm text-primary hover:underline" onClick={(e) => {
       // Return to the filtered list when we came from it.
       if (window.history.length > 1) {
         e.preventDefault();
@@ -148,9 +148,7 @@ export function JobDetailPage() {
   }
   if (!job) {
     return (
-      <p className="flex items-center gap-2 text-sm text-slate-500">
-        <Spinner /> Loading…
-      </p>
+      <PageSkeleton />
     );
   }
 
@@ -160,11 +158,11 @@ export function JobDetailPage() {
     <div className="space-y-6">
       {back}
       <div>
-        <h1 className="text-2xl font-semibold">{job.title}</h1>
-        <p className="mt-1 text-slate-600">
+        <h1 className="text-2xl font-semibold tracking-tight">{job.title}</h1>
+        <p className="mt-1 text-muted">
           {job.company} · {job.location}
         </p>
-        <p className="mt-1 text-sm text-slate-400">
+        <p className="mt-1 text-sm text-faint">
           {job.postedAt ? `Posted ${timeAgo(job.postedAt)}` : `First seen ${timeAgo(job.firstSeenAt)}`}
         </p>
         <div className="mt-3 flex flex-wrap gap-1.5">
@@ -180,13 +178,13 @@ export function JobDetailPage() {
         <div className="flex flex-wrap gap-2">
           <Link
             href={`/jobs/${job.id}/letter`}
-            className="inline-flex items-center rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+            className="inline-flex items-center rounded-md bg-primary px-3 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover"
           >
             Cover letter
           </Link>
           <Link
             href={`/jobs/${job.id}/resume`}
-            className="inline-flex items-center rounded-md border border-indigo-600 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+            className="inline-flex items-center rounded-md border border-primary px-3 py-2 text-sm font-medium text-primary-strong hover:bg-primary-soft"
           >
             Tailored resume
           </Link>
@@ -208,7 +206,7 @@ export function JobDetailPage() {
       <EvidenceCard job={job} />
 
       <Card title="Description">
-        <div className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
+        <div className="whitespace-pre-line text-sm leading-relaxed text-fg">
           {job.description || "The source did not include a description."}
         </div>
         {job.tags.length > 0 && (

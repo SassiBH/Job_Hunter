@@ -16,6 +16,8 @@ Upload your resume, find matching jobs from public job APIs, filter them by work
 
 Each user signs in to their own private workspace and uses their own free Gemini key (or an AI the server shares). Every AI call is logged with its token count and estimated cost (Usage page).
 
+**Appearance:** light, dark, or follow the system setting (the user menu or Settings → Appearance; saved per browser). The app logo is `public/logo.jpg`; the header mark and favicons are cropped from it (`public/logo-mark.png`, `src/app/icon.png`, `src/app/apple-icon.png`). Colors are theme tokens in `src/app/globals.css`.
+
 ## Stack
 
 - Next.js 16 (App Router) + TypeScript + Tailwind CSS 4
@@ -42,7 +44,9 @@ For production use, run `npm run build && npm start`.
 
 ### Accounts
 
-- **Sign-in required:** every page and API route requires a signed-in user. Create an account on the login page with an email and a password (8+ characters).
+- **Sign-in required:** every page and API route requires a signed-in user. Create an account on the login page with an email and a strong password.
+- **Password rules:** at least 10 characters (128 at most), with an uppercase letter, a lowercase letter, a number and a symbol. Common passwords, your email name and a character repeated 4+ times in a row are refused. The form shows each rule live with a strength meter, and the server enforces the same rules (`src/lib/auth/password.ts`).
+- **Changing your password:** Settings → Password. You need your current password, and every other session is signed out.
 - **Your data is private:** each user has their own profile, preferences, job offers, scores, cover letters, resumes, applications and usage history. Job offers are per user because "local vs relocation", eligibility and scores depend on each user's home country and profile. Only the raw job-API cache is shared, which saves requests.
 - **First account:** it takes over any data created before accounts existed, so upgrading loses nothing.
 - **Closing sign-up:** set `ALLOW_SIGNUP=false` once everyone who needs an account has one.
@@ -269,7 +273,7 @@ Run them with `npm test` (Vitest). They cover:
 - **Cover letters:** the number check, plus DOCX and PDF output read back from the files.
 - **Resume honesty validator:** numbers, tools, skills, sources, seniority, and no false flags on translated text. Also normalization, flag merging and exports.
 - **Application history.**
-- **Accounts:** password hashing, encrypted keys and tamper detection, the login-attempt limit, and 401s for signed-out requests.
+- **Accounts:** password hashing, password rules and changing a password, encrypted keys and tamper detection, the login-attempt limit, and 401s for signed-out requests.
 - **AI providers:** request format, keys kept out of URLs, errors, JSON parsing and the retry, using a mocked network.
 
 None of the tests call Claude or the job APIs.

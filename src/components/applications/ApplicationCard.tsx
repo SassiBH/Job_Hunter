@@ -12,14 +12,14 @@ import type { LetterJson } from "@/lib/letters";
 import type { ResumeJson } from "@/lib/resume";
 
 export const STATUS_TONES: Record<Status, string> = {
-  saved: "bg-slate-100 text-slate-700",
-  applied: "bg-sky-100 text-sky-800",
-  interview: "bg-violet-100 text-violet-800",
-  offer: "bg-emerald-100 text-emerald-800",
-  rejected: "bg-rose-100 text-rose-700",
+  saved: "bg-surface-2 text-fg",
+  applied: "bg-info-soft text-info",
+  interview: "bg-violet-soft text-violet",
+  offer: "bg-success-soft text-success",
+  rejected: "bg-danger-soft text-danger",
 };
 
-const docLink = "text-xs font-medium text-indigo-600 hover:underline";
+const docLink = "text-xs font-medium text-primary hover:underline";
 
 /** Attached cover letter / resume, with a picker to change the version. */
 function Documents({ app, onChange }: { app: ApplicationJson; onChange: (a: ApplicationJson) => void }) {
@@ -51,7 +51,7 @@ function Documents({ app, onChange }: { app: ApplicationJson; onChange: (a: Appl
   };
 
   return (
-    <div className="space-y-1 text-xs text-slate-600">
+    <div className="space-y-1 text-xs text-muted">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span>
           Cover letter:{" "}
@@ -72,7 +72,7 @@ function Documents({ app, onChange }: { app: ApplicationJson; onChange: (a: Appl
           Resume:{" "}
           {app.resume ? (
             app.resume.unresolvedFlags ? (
-              <Link className="text-xs text-amber-700 hover:underline" href={`/jobs/${app.offer.id}/resume`}>
+              <Link className="text-xs text-warn hover:underline" href={`/jobs/${app.offer.id}/resume`}>
                 v{app.resume.version} · {app.resume.unresolvedFlags} flag(s) to review
               </Link>
             ) : (
@@ -90,7 +90,7 @@ function Documents({ app, onChange }: { app: ApplicationJson; onChange: (a: Appl
           )}
         </span>
         {!editing && (
-          <button type="button" className="text-xs text-slate-500 hover:underline" onClick={open}>
+          <button type="button" className="text-xs text-muted hover:underline" onClick={open}>
             change versions
           </button>
         )}
@@ -128,7 +128,7 @@ function Documents({ app, onChange }: { app: ApplicationJson; onChange: (a: Appl
           </Button>
         </div>
       )}
-      {error && <p className="text-red-600">{error}</p>}
+      {error && <p className="text-danger">{error}</p>}
     </div>
   );
 }
@@ -176,19 +176,19 @@ export function ApplicationCard({
 
   const o = app.offer;
   return (
-    <li className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+    <li className="animate-rise rounded-xl border border-line bg-surface p-4 shadow-card transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop motion-reduce:hover:translate-y-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <Link href={`/jobs/${o.id}`} className="font-semibold text-slate-900 hover:text-indigo-700">
+          <Link href={`/jobs/${o.id}`} className="font-semibold text-fg hover:text-primary-hover">
             {o.title}
           </Link>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted">
             {o.company} · {o.location}
           </p>
         </div>
         <div className="flex items-center gap-2">
           {o.matchScore != null && (
-            <span title="Claude match score" className={`rounded-md px-2 py-1 text-sm font-semibold tabular-nums ${scoreTone(o.matchScore)}`}>
+            <span title="AI match score" className={`rounded-md px-2 py-1 text-sm font-semibold tabular-nums ${scoreTone(o.matchScore)}`}>
               {o.matchScore}
             </span>
           )}
@@ -207,14 +207,14 @@ export function ApplicationCard({
         </div>
       </div>
 
-      <p className="mt-2 text-xs text-slate-500">
+      <p className="mt-2 text-xs text-muted">
         {app.history.map((h, i) => (
           <span key={i}>
             {i > 0 && " → "}
-            {STATUS_LABELS[h.status]} <span className="text-slate-400">{new Date(h.at).toLocaleDateString()}</span>
+            {STATUS_LABELS[h.status]} <span className="text-faint">{new Date(h.at).toLocaleDateString()}</span>
           </span>
         ))}
-        {app.appliedAt && <span className="text-slate-400"> · applied {timeAgo(app.appliedAt)}</span>}
+        {app.appliedAt && <span className="text-faint"> · applied {timeAgo(app.appliedAt)}</span>}
       </p>
 
       <div className="mt-3">
@@ -234,11 +234,11 @@ export function ApplicationCard({
           }}
           onBlur={saveNotes}
         />
-        <div className="mt-1 flex items-center justify-between text-xs text-slate-400">
+        <div className="mt-1 flex items-center justify-between text-xs text-faint">
           <span>{noteState === "saving" ? "Saving…" : noteState === "saved" ? "Notes saved" : noteState === "error" ? "" : "Saved when you click away"}</span>
           {confirmRemove ? (
             <span className="flex items-center gap-2">
-              <span className="text-slate-600">Stop tracking? Documents are kept.</span>
+              <span className="text-muted">Stop tracking? Documents are kept.</span>
               <Button variant="danger" className="px-2 py-0.5 text-xs" onClick={remove}>
                 Remove
               </Button>
@@ -247,13 +247,13 @@ export function ApplicationCard({
               </Button>
             </span>
           ) : (
-            <button type="button" className="hover:text-red-600" onClick={() => setConfirmRemove(true)}>
+            <button type="button" className="hover:text-danger" onClick={() => setConfirmRemove(true)}>
               Remove from tracker
             </button>
           )}
         </div>
       </div>
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
     </li>
   );
 }

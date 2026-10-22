@@ -1,10 +1,149 @@
 @import "tailwindcss";
 
+/* Dark mode follows a "dark" class on <html>, set by the theme toggle
+   (or the system preference) before the page paints; see layout.tsx. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Theme tokens. Components use only these (bg-surface, text-muted,
+   border-line, bg-primary, text-success…), so light and dark come from one
+   set of classes. The palette is built on the logo's teal (#125464) and
+   off-white (#FAFAF2). */
+:root {
+  --bg: #f6f5ef;
+  --surface: #ffffff;
+  --surface-2: #f0efe8;
+  --chip: #e7e5dc;
+  --fg: #13232a;
+  --muted: #536570;
+  --faint: #87959c;
+  --line: #e4e2d9;
+  --line-strong: #cfccc1;
+
+  --primary: #125464;
+  --primary-hover: #0d4351;
+  --primary-soft: #e2eff1;
+  --primary-strong: #0c3f4c;
+  --on-primary: #ffffff;
+
+  --success: #11734b;
+  --success-soft: #e3f3ea;
+  --warn: #8a5800;
+  --warn-soft: #fcf1d8;
+  --danger: #b42318;
+  --danger-soft: #fdebe9;
+  --info: #1c5d8e;
+  --info-soft: #e5eff8;
+  --violet: #5b3fb5;
+  --violet-soft: #eee9fb;
+
+  --shadow: 0 1px 2px rgb(19 35 42 / 0.05), 0 1px 3px rgb(19 35 42 / 0.06);
+  --shadow-lg: 0 10px 30px -12px rgb(19 35 42 / 0.25);
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0c1416;
+  --surface: #121d20;
+  --surface-2: #192629;
+  --chip: #223236;
+  --fg: #e4edef;
+  --muted: #9cafb5;
+  --faint: #6b7f85;
+  --line: #22333a;
+  --line-strong: #31454b;
+
+  --primary: #4fb3c4;
+  --primary-hover: #6ec5d3;
+  --primary-soft: #13363e;
+  --primary-strong: #a3dde6;
+  --on-primary: #071619;
+
+  --success: #5fd394;
+  --success-soft: #0f2e1f;
+  --warn: #f0c35a;
+  --warn-soft: #362a0e;
+  --danger: #f6837a;
+  --danger-soft: #3b1614;
+  --info: #7fb9ea;
+  --info-soft: #12283a;
+  --violet: #b8a2f2;
+  --violet-soft: #241a3d;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-chip: var(--chip);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-strong: var(--primary-strong);
+  --color-on-primary: var(--on-primary);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+
+  --shadow-card: var(--shadow);
+  --shadow-pop: var(--shadow-lg);
+
+  --animate-fade-in: fade-in 0.25s ease-out both;
+  --animate-rise: rise 0.3s ease-out both;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes shimmer {
+    from { background-position: -200% 0; }
+    to { background-position: 200% 0; }
+  }
+}
+
+html {
+  background: var(--bg);
 }
 
 body {
   font-family: var(--font-sans), system-ui, sans-serif;
+  /* Smooth theme switches, but not on first paint. */
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--primary) 25%, transparent);
+}
+
+/* Respect users who turn off animations. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

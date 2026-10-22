@@ -35,17 +35,17 @@ export function TagInput({
   };
 
   return (
-    <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 py-1.5 focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500">
+    <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2 py-1.5 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
       {value.map((tag, i) => (
         <span
           key={`${tag}-${i}`}
-          className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 text-sm text-indigo-800"
+          className="inline-flex items-center gap-1 rounded bg-primary-soft px-2 py-0.5 text-sm text-primary-strong"
         >
           {tag}
           <button
             type="button"
             aria-label={`Remove ${tag}`}
-            className="text-indigo-400 hover:text-indigo-700"
+            className="text-primary/70 hover:text-primary-hover"
             onClick={() => onChange(value.filter((_, j) => j !== i))}
           >
             ×
@@ -54,7 +54,7 @@ export function TagInput({
       ))}
       <input
         aria-label={ariaLabel}
-        className="min-w-32 flex-1 border-0 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-slate-400"
+        className="min-w-32 flex-1 border-0 bg-transparent px-1 py-0.5 text-sm outline-none placeholder:text-faint"
         value={draft}
         placeholder={value.length ? "" : placeholder}
         onChange={(e) => setDraft(e.target.value)}

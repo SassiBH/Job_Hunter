@@ -39,7 +39,7 @@ export function FlagsPanel({
   if (flags.length === 0) {
     return (
       <Card title="Honesty check">
-        <p className="text-sm text-emerald-700">✓ Everything in this version is backed by your profile.</p>
+        <p className="text-sm text-success">✓ Everything in this version is backed by your profile.</p>
       </Card>
     );
   }
@@ -52,14 +52,14 @@ export function FlagsPanel({
       {open.length > 0 && (
         <ul className="space-y-2">
           {open.map((f) => (
-            <li key={f.id} className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 p-3">
+            <li key={f.id} className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-warn/30 bg-warn-soft p-3">
               <div className="min-w-0 flex-1 text-sm">
-                <p className="text-xs font-medium uppercase tracking-wide text-amber-800">
-                  {pathLabel(f.path, profile)} · {f.origin === "claude" ? "Claude review" : "rule check"}
+                <p className="text-xs font-medium uppercase tracking-wide text-warn">
+                  {pathLabel(f.path, profile)} · {f.origin === "claude" ? "AI review" : "rule check"}
                 </p>
-                <p className="mt-0.5 text-slate-800">{f.message}</p>
+                <p className="mt-0.5 text-fg">{f.message}</p>
                 {f.kind !== "number" && f.kind !== "term" && f.kind !== "skill" && f.path !== "review" && (
-                  <q className="mt-1 block text-xs italic text-slate-600">{f.text}</q>
+                  <q className="mt-1 block text-xs italic text-muted">{f.text}</q>
                 )}
               </div>
               <Button variant="secondary" className="px-2 py-1 text-xs" disabled={disabled} onClick={() => onToggle(f, true)}>
@@ -71,13 +71,13 @@ export function FlagsPanel({
       )}
       {dismissed.length > 0 && (
         <div className="mt-3">
-          <button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => setShowDismissed((s) => !s)}>
+          <button type="button" className="text-xs text-muted hover:underline" onClick={() => setShowDismissed((s) => !s)}>
             {showDismissed ? "Hide" : "Show"} {dismissed.length} dismissed
           </button>
           {showDismissed && (
             <ul className="mt-2 space-y-1">
               {dismissed.map((f) => (
-                <li key={f.id} className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                <li key={f.id} className="flex items-center justify-between gap-2 text-xs text-muted">
                   <span>
                     {pathLabel(f.path, profile)}: {f.message}
                   </span>

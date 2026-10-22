@@ -45,8 +45,8 @@ export function ScorePanel({ onFinished }: { onFinished: () => void }) {
         estimate
           ? nothingToDo
             ? `All of your top matches are scored (${estimate.alreadyScored} scored for your current profile).`
-            : `Claude will score the ${estimate.candidates} best keyword matches not yet scored · estimated ${usd(estimate.estimatedCostUsd)} with ${estimate.model}.`
-          : "Claude scores your best keyword matches 0–100 with matched and missing skills."
+            : `The AI will score the ${estimate.candidates} best keyword matches not yet scored · estimated ${usd(estimate.estimatedCostUsd)} with ${estimate.model}.`
+          : "The AI scores your best keyword matches 0–100 with matched and missing skills."
       }
       actions={
         <Button onClick={start} disabled={running || starting || nothingToDo}>
@@ -54,7 +54,7 @@ export function ScorePanel({ onFinished }: { onFinished: () => void }) {
         </Button>
       }
     >
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         Remote jobs you aren&apos;t eligible for and jobs abroad without visa sponsorship are skipped. Edits to your
         profile mark scores as outdated; they are re-scored on the next run.
       </p>
@@ -73,11 +73,11 @@ export function ScorePanel({ onFinished }: { onFinished: () => void }) {
       {task && (
         <div className="mt-3 space-y-2">
           {running && <ProgressBar value={task.progress} />}
-          <p className="text-sm text-slate-600">
-            {task.status === "failed" ? <span className="text-red-700">Scoring failed: {task.error}</span> : task.message}
-            {task.finishedAt && <span className="text-slate-400"> · {timeAgo(task.finishedAt)}</span>}{" "}
+          <p className="text-sm text-muted">
+            {task.status === "failed" ? <span className="text-danger">Scoring failed: {task.error}</span> : task.message}
+            {task.finishedAt && <span className="text-faint"> · {timeAgo(task.finishedAt)}</span>}{" "}
             {task.status === "succeeded" && (
-              <Link href="/usage" className="text-indigo-600 hover:underline">
+              <Link href="/usage" className="text-primary hover:underline">
                 Usage
               </Link>
             )}

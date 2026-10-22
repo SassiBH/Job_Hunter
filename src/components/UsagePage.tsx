@@ -1,7 +1,8 @@
 "use client";
 
+import { ChartColumn } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Alert, Card, Spinner } from "@/components/ui";
+import { Alert, Card, PageHeader, PageSkeleton } from "@/components/ui";
 import { apiFetch } from "@/lib/fetcher";
 
 interface Row {
@@ -41,17 +42,15 @@ export function UsagePage() {
   if (error) return <Alert tone="error">{error}</Alert>;
   if (!usage) {
     return (
-      <p className="flex items-center gap-2 text-sm text-slate-500">
-        <Spinner /> Loading…
-      </p>
+      <PageSkeleton />
     );
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Claude usage</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <PageHeader icon={ChartColumn} title="AI usage" />
+        <p className="mt-1 text-sm text-muted">
           Costs are estimates from the token counts and the price table in <code>src/lib/claude/pricing.ts</code>.
         </p>
       </div>
@@ -63,8 +62,8 @@ export function UsagePage() {
           ["Output tokens", num(usage.totals.outputTokens)],
           ["Estimated cost", usd(usage.totals.costUsd)],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-lg border border-slate-200 bg-white p-4">
-            <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
+          <div key={label} className="rounded-lg border border-line bg-surface p-4">
+            <p className="text-xs uppercase tracking-wide text-muted">{label}</p>
             <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
           </div>
         ))}
@@ -72,11 +71,11 @@ export function UsagePage() {
 
       <Card title="By feature">
         {usage.byFeature.length === 0 ? (
-          <p className="text-sm text-slate-400">No Claude calls yet.</p>
+          <p className="text-sm text-faint">No AI calls yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs uppercase text-slate-500">
+              <thead className="text-left text-xs uppercase text-muted">
                 <tr>
                   <th className="py-2 pr-4">Feature</th>
                   <th className="py-2 pr-4 text-right">Calls</th>
@@ -85,7 +84,7 @@ export function UsagePage() {
                   <th className="py-2 text-right">Cost</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 tabular-nums">
+              <tbody className="divide-y divide-line tabular-nums">
                 {usage.byFeature.map((r) => (
                   <tr key={r.feature}>
                     <td className="py-2 pr-4">{r.feature}</td>
@@ -105,7 +104,7 @@ export function UsagePage() {
         <Card title="Recent calls">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs uppercase text-slate-500">
+              <thead className="text-left text-xs uppercase text-muted">
                 <tr>
                   <th className="py-2 pr-4">When</th>
                   <th className="py-2 pr-4">Feature</th>
@@ -115,7 +114,7 @@ export function UsagePage() {
                   <th className="py-2 text-right">Cost</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 tabular-nums">
+              <tbody className="divide-y divide-line tabular-nums">
                 {usage.recent.map((r) => (
                   <tr key={r.id}>
                     <td className="whitespace-nowrap py-2 pr-4">{new Date(r.createdAt).toLocaleString()}</td>

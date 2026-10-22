@@ -94,7 +94,7 @@ export function ProfileEditor({
           </Button>
         }
       >
-        {profile.languages.length === 0 && <p className="text-sm text-slate-400">No languages yet.</p>}
+        {profile.languages.length === 0 && <p className="text-sm text-faint">No languages yet.</p>}
         <ul className="space-y-2">
           {profile.languages.map((lang, i) => (
             <li key={i} className="flex gap-2">

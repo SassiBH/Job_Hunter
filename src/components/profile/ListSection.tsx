@@ -40,12 +40,12 @@ export function ListSection<T>({
         </Button>
       }
     >
-      {items.length === 0 && <p className="text-sm text-slate-400">Nothing here yet.</p>}
+      {items.length === 0 && <p className="text-sm text-faint">Nothing here yet.</p>}
       <ol className="space-y-4">
         {items.map((item, i) => (
-          <li key={i} className="rounded-md border border-slate-200 p-3 sm:p-4">
+          <li key={i} className="rounded-md border border-line p-3 sm:p-4">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <span className="truncate text-sm font-medium text-slate-700">
+              <span className="truncate text-sm font-medium text-fg">
                 {itemLabel(item, i) || `Entry ${i + 1}`}
               </span>
               <div className="flex shrink-0 gap-1">

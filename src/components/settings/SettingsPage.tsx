@@ -1,8 +1,10 @@
 "use client";
 
+import { Settings as SettingsIcon, Sparkles } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Field, Input, Spinner } from "@/components/ui";
+import { Alert, Button, Card, Field, Input, PageHeader, PageSkeleton, Spinner } from "@/components/ui";
+import { AppearanceCard, ChangePasswordCard } from "./AccountCards";
 import { apiFetch, jsonInit } from "@/lib/fetcher";
 
 interface Settings {
@@ -21,6 +23,7 @@ export function SettingsPage() {
   const [model, setModel] = useState("");
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [email, setEmail] = useState("");
 
   const apply = (s: Settings) => {
     setSettings(s);
@@ -33,6 +36,9 @@ export function SettingsPage() {
     apiFetch<Settings>("/api/settings")
       .then(apply)
       .catch((e: Error) => setNotice({ tone: "error", text: e.message }));
+    apiFetch<{ user: { email: string } | null }>("/api/auth/me")
+      .then((r) => setEmail(r.user?.email ?? ""))
+      .catch(() => {});
   }, []);
 
   const save = async (extra: { removeGeminiKey?: boolean } = {}) => {
@@ -62,16 +68,14 @@ export function SettingsPage() {
     return notice ? (
       <Alert tone="error">{notice.text}</Alert>
     ) : (
-      <p className="flex items-center gap-2 text-sm text-slate-500">
-        <Spinner /> Loading…
-      </p>
+      <PageSkeleton cards={3} />
     );
   }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Settings</h1>
+      <div className="space-y-3">
+        <PageHeader icon={SettingsIcon} title="Settings" description="Your AI key, password and appearance." />
         {welcome && (
           <div className="mt-3">
             <Alert tone="success">
@@ -84,17 +88,18 @@ export function SettingsPage() {
       {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
 
       <Card
+        icon={Sparkles}
         title="AI"
         description="Used to read your resume, score jobs, and write cover letters and tailored resumes. Searching, classifying and tracking jobs work without it."
       >
         <div className="space-y-4">
-          <label className="flex items-start gap-3 rounded-md border border-slate-200 p-3">
+          <label className="flex items-start gap-3 rounded-md border border-line p-3">
             <input type="radio" name="ai" className="mt-1" checked={choice === "gemini"} onChange={() => setChoice("gemini")} />
             <span className="flex-1 text-sm">
               <span className="font-medium">My own Google Gemini key (free)</span>
-              <span className="mt-0.5 block text-slate-500">
+              <span className="mt-0.5 block text-muted">
                 Create a free key at{" "}
-                <a className="text-indigo-600 underline" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
+                <a className="text-primary underline" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
                   aistudio.google.com/apikey
                 </a>{" "}
                 (Google account, no card). Google&apos;s free tier has daily limits, and Google uses free-tier content to improve its products.
@@ -123,7 +128,7 @@ export function SettingsPage() {
             </div>
           )}
 
-          <label className={`flex items-start gap-3 rounded-md border border-slate-200 p-3 ${settings.server.available ? "" : "opacity-50"}`}>
+          <label className={`flex items-start gap-3 rounded-md border border-line p-3 ${settings.server.available ? "" : "opacity-50"}`}>
             <input
               type="radio"
               name="ai"
@@ -134,7 +139,7 @@ export function SettingsPage() {
             />
             <span className="text-sm">
               <span className="font-medium">Use the server&apos;s AI</span>
-              <span className="mt-0.5 block text-slate-500">
+              <span className="mt-0.5 block text-muted">
                 {settings.server.available ? `${settings.server.name}, set up by whoever runs this app.` : "Not available: this server has no shared AI set up."}
               </span>
             </span>
@@ -152,6 +157,9 @@ export function SettingsPage() {
           </div>
         </div>
       </Card>
+
+      <ChangePasswordCard email={email} />
+      <AppearanceCard />
     </div>
   );
 }

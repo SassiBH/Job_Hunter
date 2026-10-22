@@ -38,7 +38,8 @@ export async function loadPrompt(
   name: string,
   vars: Record<string, string>,
 ): Promise<RenderedPrompt> {
-  const source = await readFile(path.join(PROMPTS_DIR, `${name}.md`), "utf8");
+  // Windows checkouts may have CRLF line endings.
+  const source = (await readFile(path.join(PROMPTS_DIR, `${name}.md`), "utf8")).replace(/\r\n/g, "\n");
   const { system, user } = splitPrompt(source, name);
   return { system: renderTemplate(system, vars), user: renderTemplate(user, vars) };
 }
