@@ -1,3 +1,4 @@
+import { currentUserId } from "@/lib/auth/context";
 import type { Prisma } from "@/generated/prisma/client";
 import { countryName } from "@/lib/classify/geo";
 import { db } from "@/lib/db";
@@ -66,18 +67,18 @@ function toJson(row: Row): ApplicationJson {
 }
 
 export async function listApplications(): Promise<ApplicationJson[]> {
-  const rows = await db.application.findMany({ include, orderBy: { updatedAt: "desc" } });
+  const rows = await db.application.findMany({ where: { offer: { userId: currentUserId() } }, include, orderBy: { updatedAt: "desc" } });
   return rows.map(toJson);
 }
 
 export async function getApplicationForOffer(offerId: string): Promise<ApplicationJson | null> {
-  const row = await db.application.findUnique({ where: { offerId }, include });
+  const row = await db.application.findFirst({ where: { offerId, offer: { userId: currentUserId() } }, include });
   return row ? toJson(row) : null;
 }
 
 /** Start tracking an offer (idempotent: returns the existing application). */
 export async function saveOffer(offerId: string): Promise<ApplicationJson> {
-  const offer = await db.jobOffer.findUnique({ where: { id: offerId }, select: { id: true } });
+  const offer = await db.jobOffer.findFirst({ where: { id: offerId, userId: currentUserId() }, select: { id: true } });
   if (!offer) throw new ApplicationNotFoundError("Job offer");
   const row = await db.application.upsert({
     where: { offerId },
@@ -106,7 +107,7 @@ async function latestDocuments(offerId: string) {
 }
 
 export async function updateApplication(id: string, update: ApplicationUpdate): Promise<ApplicationJson> {
-  const existing = await db.application.findUnique({ where: { id } });
+  const existing = await db.application.findFirst({ where: { id, offer: { userId: currentUserId() } } });
   if (!existing) throw new ApplicationNotFoundError();
 
   // Attached documents must belong to this offer.
@@ -143,12 +144,12 @@ export async function updateApplication(id: string, update: ApplicationUpdate): 
 
 /** Stop tracking (the offer, letters and resumes are kept). */
 export async function removeApplication(id: string): Promise<void> {
-  const deleted = await db.application.deleteMany({ where: { id } });
+  const deleted = await db.application.deleteMany({ where: { id, offer: { userId: currentUserId() } } });
   if (deleted.count === 0) throw new ApplicationNotFoundError();
 }
 
 export async function statusCounts(): Promise<Record<Status, number>> {
-  const groups = await db.application.groupBy({ by: ["status"], _count: { _all: true } });
+  const groups = await db.application.groupBy({ by: ["status"], where: { offer: { userId: currentUserId() } }, _count: { _all: true } });
   const counts = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<Status, number>;
   for (const g of groups) if (g.status in counts) counts[g.status as Status] = g._count._all;
   return counts;

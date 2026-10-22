@@ -14,7 +14,7 @@ Upload your resume, find matching jobs from public job APIs, filter them by work
    - Export both to Word and PDF.
 6. **Track:** follow each application from Saved through Applied, Interview, Offer or Rejected, with notes, dates and the exact documents you sent.
 
-Every Claude call is logged with its token count and estimated cost (Usage page).
+Each user signs in to their own private workspace and uses their own free Gemini key (or an AI the server shares). Every AI call is logged with its token count and estimated cost (Usage page).
 
 ## Stack
 
@@ -31,64 +31,70 @@ Requirements: Node.js 20.19+ and npm.
 
 ```bash
 npm install                 # also runs `prisma generate`
-cp .env.example .env.local  # then add your ANTHROPIC_API_KEY
+cp .env.example .env.local
 npm run db:migrate          # creates prisma/dev.db
 npm run dev                 # http://localhost:3000
 ```
 
+Then open the app, **create your account**, and add your free Gemini key under **Settings** (see below).
+
 For production use, run `npm run build && npm start`.
+
+### Accounts
+
+- **Sign-in required:** every page and API route requires a signed-in user. Create an account on the login page with an email and a password (8+ characters).
+- **Your data is private:** each user has their own profile, preferences, job offers, scores, cover letters, resumes, applications and usage history. Job offers are per user because "local vs relocation", eligibility and scores depend on each user's home country and profile. Only the raw job-API cache is shared, which saves requests.
+- **First account:** it takes over any data created before accounts existed, so upgrading loses nothing.
+- **Closing sign-up:** set `ALLOW_SIGNUP=false` once everyone who needs an account has one.
+- **Security:**
+  - Passwords are hashed with scrypt.
+  - Sessions last 30 days, in an httpOnly, SameSite=Lax cookie. The database stores only a hash of the session token.
+  - After 10 failed logins, an email or IP address is blocked for 15 minutes.
+  - Every lookup by id checks that the item belongs to you, so you can't read another user's data by guessing an id.
+
+### AI: each user's own Gemini key
+
+Each user picks their AI under **Settings**:
+- **Their own Google Gemini key (free).**
+  1. Create the key at https://aistudio.google.com/apikey (Google account, no card).
+  2. Paste it in Settings. It's checked with a free request to Google before saving.
+  3. The key is stored encrypted (AES-256-GCM) and never sent back to the browser; only its last 4 characters are shown. You can replace or remove it at any time.
+  4. Each user's AI requests use their own key and count against their own free daily limit.
+- **The server's AI.** Only when the person running the app sets `SHARE_SERVER_AI=true`; see below.
+
+Gemini's free tier has daily limits, and Google uses free-tier content to improve its products, including the resume text you send. The model can be changed per user; any model marked free on https://ai.google.dev/gemini-api/docs/pricing works.
+
+**Sharing one AI with every user (optional):** set `SHARE_SERVER_AI=true` and choose `AI_PROVIDER`:
+- `ollama`: a free model running on the server. Install https://ollama.com, run `ollama pull qwen2.5:7b`, and keep Ollama running. Nothing leaves the server, but it's slow without a graphics card (minutes per letter) and lower quality.
+- `gemini`: the server's `GEMINI_API_KEY`, so every user shares one free daily limit.
+- `anthropic`: Claude with `ANTHROPIC_API_KEY`. This is paid, and **every user's requests are billed to you**: about $0.01–0.05 per letter or resume, and $0.20–0.40 to score 30 jobs. The Claude API has no free tier.
+
+Sharing is off by default, so a server key is never used for other users by accident.
+
+How the providers compare:
+- **Prompts and checks:** all of them run the same prompts and the same validation. Answers are checked against the same formats, with one retry when a model returns invalid JSON.
+- **Claude-only features:** prompt caching and the refusal fallback.
+- **Usage page:** Gemini and Ollama calls are logged with a cost of $0.
+
+Without any AI, the app still extracts your resume's text (fill the profile by hand), searches and classifies jobs (ambiguous visa cases stay "unknown"), ranks them by keywords, and tracks applications.
 
 ### Settings (`.env.local`)
 
 | Key | Required | What it does |
 |---|---|---|
-| `AI_PROVIDER` | No (default `anthropic`) | Which AI does the work: `anthropic` (Claude, paid), `gemini` (free tier) or `ollama` (local, free); see "Free AI options" below |
-| `ANTHROPIC_API_KEY` | With `anthropic` | Claude API key; see below |
-| `ANTHROPIC_MODEL` | No (default `claude-sonnet-5-5`) | Claude model used for every AI task |
-| `GEMINI_API_KEY` | With `gemini` | Free key from https://aistudio.google.com/apikey |
-| `GEMINI_MODEL` | No (default `gemini-3.8-flash`) | Any model marked free on https://ai.google.dev/gemini-api/docs/pricing |
-| `OLLAMA_URL` / `OLLAMA_MODEL` | No (defaults `http://localhost:11434`, `qwen2.5:7b`) | Local Ollama server and model |
-| `ANTHROPIC_FALLBACKS` | No (default `default`) | `default` retries a request Claude declines on Anthropic's recommended fallback model; `off` disables this |
-| `SCORE_TOP_N` | No (default `30`) | How many of the best keyword matches Claude scores per run |
+| `ALLOW_SIGNUP` | No (default `true`) | Whether new accounts can be created |
+| `APP_SECRET` | No locally; yes when deploying | Encrypts saved API keys. If empty, one is generated in `.data/app-secret`. Changing it makes saved keys unreadable, and users must enter them again. |
+| `SHARE_SERVER_AI` | No (default `false`) | Offer the server's AI (below) to every user |
+| `AI_PROVIDER` | With sharing | The shared AI: `gemini`, `ollama` or `anthropic` |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | With shared `gemini` | Server Gemini key; the default model (`gemini-3.8-flash`) also applies to users' own keys |
+| `OLLAMA_URL` / `OLLAMA_MODEL` | No (defaults `http://localhost:11434`, `qwen2.5:7b`) | Ollama server and model |
+| `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` / `ANTHROPIC_FALLBACKS` | With shared `anthropic` | Claude key (paid), model (default `claude-sonnet-5-5`), refusal fallback |
+| `SCORE_TOP_N` | No (default `30`) | How many of the best keyword matches the AI scores per run |
 | `JOB_SOURCES_DISABLED` | No | Comma-separated source ids to turn off, e.g. `remoteok,arbeitnow` |
 | `GREENHOUSE_BOARDS` / `LEVER_BOARDS` | No | Companies to follow, as comma-separated slugs: `gitlab` from `boards.greenhouse.io/gitlab`, `spotify` from `jobs.lever.co/spotify` |
 | `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` | No | Free at https://developer.adzuna.com (register an app) |
 | `JOOBLE_API_KEY` | No | Free on request at https://jooble.org/api/about |
 | `RAPIDAPI_KEY` | No | JSearch on RapidAPI: subscribe to the free plan at https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch |
-
-**Getting an Anthropic API key:**
-1. Sign in at https://platform.claude.com.
-2. Add a payment method under Billing.
-3. Create a key under Settings → API keys.
-4. Put it in `.env.local` as `ANTHROPIC_API_KEY=…` and restart the server.
-
-Typical costs with Claude Sonnet 5.5:
-- Profile extraction: one call, about $0.01–0.03.
-- Scoring 30 offers: about $0.20–0.40 (your profile is cached across calls).
-- A cover letter or a tailored resume: about $0.01–0.05 each.
-
-The Usage page shows the actual cost.
-
-### Free AI options
-
-The Claude API has no free tier. To run the AI features for free, set `AI_PROVIDER` in `.env.local` and restart:
-
-| | Gemini free tier | Ollama (local) |
-|---|---|---|
-| Setup | `AI_PROVIDER=gemini` and `GEMINI_API_KEY=…` from https://aistudio.google.com/apikey (Google account, no card) | Install https://ollama.com, run `ollama pull qwen2.5:7b`, set `AI_PROVIDER=ollama`, keep Ollama running |
-| Cost | Free, within Google's daily limits | Free, no limits |
-| Speed | Fast | Slow without a dedicated graphics card: minutes per cover letter or resume, much longer to score 30 jobs |
-| Quality | Good | Lower; the honesty checks matter more |
-| Privacy | On the free tier, Google uses what you send (your resume, job texts) to improve its products | Nothing leaves your computer |
-
-How the free providers differ from Claude:
-- **Prompts and checks:** they run the same prompts and the same validation. Answers are checked against the same formats, with one retry when the model returns invalid JSON.
-- **Usage page:** their calls are logged with token counts and a cost of $0.
-- **Claude-only features:** prompt caching and the refusal fallback apply only to Claude.
-
-If you hit the Gemini limit, wait (limits reset daily), switch to Ollama, or score fewer jobs per run with `SCORE_TOP_N`.
-
-Without any AI provider, the app still extracts your resume's text (fill the profile by hand), searches and classifies jobs (ambiguous visa cases stay "unknown"), ranks them by keywords, and tracks applications. AI scoring and letter or resume generation need a provider.
 
 ## Scripts
 
@@ -118,6 +124,7 @@ src/lib/scoring/    BM25 keyword pre-filter and Claude match scoring
 src/lib/letters/    cover letter generation, honesty check, DOCX / PDF export
 src/lib/resume/     resume tailoring, honesty validator, DOCX / PDF export
 src/lib/applications/ application tracker (status history, attached documents)
+src/lib/auth/       accounts, sessions, per-user AI settings, encryption, request context
 src/lib/tasks/      in-process background tasks with progress
 src/lib/jobs/       job list / detail queries
 src/schemas/        Zod schemas shared by forms, API routes and Claude outputs
@@ -262,6 +269,8 @@ Run them with `npm test` (Vitest). They cover:
 - **Cover letters:** the number check, plus DOCX and PDF output read back from the files.
 - **Resume honesty validator:** numbers, tools, skills, sources, seniority, and no false flags on translated text. Also normalization, flag merging and exports.
 - **Application history.**
+- **Accounts:** password hashing, encrypted keys and tamper detection, the login-attempt limit, and 401s for signed-out requests.
+- **AI providers:** request format, keys kept out of URLs, errors, JSON parsing and the retry, using a mocked network.
 
 None of the tests call Claude or the job APIs.
 

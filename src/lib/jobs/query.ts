@@ -1,3 +1,4 @@
+import { currentUserId } from "@/lib/auth/context";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -167,7 +168,8 @@ function facet<T extends string>(rows: { key: T | null; count: number }[], label
 }
 
 export async function listJobs(params: JobListParams): Promise<JobListResult> {
-  const where: Prisma.JobOfferWhereInput = {};
+  const userId = currentUserId();
+  const where: Prisma.JobOfferWhereInput = { userId };
   if (params.q) {
     // SQLite LIKE is case-insensitive for ASCII. On Postgres add `mode: "insensitive"`.
     where.OR = [
@@ -209,10 +211,10 @@ export async function listJobs(params: JobListParams): Promise<JobListResult> {
       take: params.pageSize,
     }),
     db.jobOffer.count({ where }),
-    db.jobOffer.groupBy({ by: ["source"], _count: { _all: true } }),
-    db.jobOffer.groupBy({ by: ["workMode"], _count: { _all: true } }),
-    db.jobOffer.groupBy({ by: ["visaSponsorship"], _count: { _all: true } }),
-    db.jobOffer.groupBy({ by: ["country"], _count: { _all: true } }),
+    db.jobOffer.groupBy({ by: ["source"], where: { userId }, _count: { _all: true } }),
+    db.jobOffer.groupBy({ by: ["workMode"], where: { userId }, _count: { _all: true } }),
+    db.jobOffer.groupBy({ by: ["visaSponsorship"], where: { userId }, _count: { _all: true } }),
+    db.jobOffer.groupBy({ by: ["country"], where: { userId }, _count: { _all: true } }),
     currentProfileHash(),
   ]);
 
@@ -234,7 +236,7 @@ export async function listJobs(params: JobListParams): Promise<JobListResult> {
 
 export async function getJob(id: string): Promise<JobDetail | null> {
   const [row, hashNow] = await Promise.all([
-    db.jobOffer.findUnique({ where: { id }, include: { match: true } }),
+    db.jobOffer.findFirst({ where: { id, userId: currentUserId() }, include: { match: true } }),
     currentProfileHash(),
   ]);
   return row

@@ -1,4 +1,5 @@
 import type { Prisma, Task } from "@/generated/prisma/client";
+import { currentUserId } from "@/lib/auth/context";
 import { db } from "@/lib/db";
 
 // In-process background tasks. The task row in the database is the source of
@@ -36,18 +37,20 @@ async function failIfOrphaned(task: Task): Promise<Task> {
 }
 
 export async function getTask(id: string): Promise<Task | null> {
-  const task = await db.task.findUnique({ where: { id } });
+  // Only the signed-in user's own tasks.
+  const task = await db.task.findFirst({ where: { id, userId: currentUserId() } });
   return task ? failIfOrphaned(task) : null;
 }
 
 export async function latestTask(type: string): Promise<Task | null> {
-  const task = await db.task.findFirst({ where: { type }, orderBy: { createdAt: "desc" } });
+  const task = await db.task.findFirst({ where: { type, userId: currentUserId() }, orderBy: { createdAt: "desc" } });
   return task ? failIfOrphaned(task) : null;
 }
 
 /**
  * Start `work` in the background, unless a task of the same type is already
- * running, in which case that task is returned instead.
+ * running for this user, in which case that task is returned instead. The work
+ * keeps the user's request context (AsyncLocalStorage follows the promise).
  */
 export async function startTask(
   type: string,
@@ -57,7 +60,7 @@ export async function startTask(
   if (current && current.status === "running") return { task: current, alreadyRunning: true };
 
   const task = await db.task.create({
-    data: { type, status: "running", startedAt: new Date(), message: "Starting…" },
+    data: { type, userId: currentUserId(), status: "running", startedAt: new Date(), message: "Starting…" },
   });
   running.add(task.id);
 

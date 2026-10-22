@@ -1,10 +1,11 @@
+import { withUser } from "@/lib/auth/route";
 import { connection } from "next/server";
 import { errorResponse } from "@/lib/api";
 import { buildQuery, runSearch } from "@/lib/search/run";
 import { latestTask, startTask } from "@/lib/tasks/runner";
 
 /** Latest search task (running or finished), or null. */
-export async function GET() {
+async function handleGET() {
   // Reads the database: must run per request, never be prerendered at build time.
   await connection();
   try {
@@ -15,7 +16,7 @@ export async function GET() {
 }
 
 /** Start a background search. Returns the running task if one is already in progress. */
-export async function POST() {
+async function handlePOST() {
   try {
     const query = await buildQuery();
     const { task, alreadyRunning } = await startTask("search", (report) => runSearch(query, report));
@@ -24,3 +25,7 @@ export async function POST() {
     return errorResponse(error);
   }
 }
+
+// Every route requires a signed-in user; see lib/auth/route.ts.
+export const GET = withUser(handleGET);
+export const POST = withUser(handlePOST);

@@ -1,3 +1,4 @@
+import { currentUserId } from "@/lib/auth/context";
 import { contentHash } from "@/lib/classify";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -32,7 +33,10 @@ export async function updatePrefilterScores(): Promise<number> {
   if (!stored) return 0;
   const prefs = await getPreferences();
   const query = profileQuery(stored.profile, prefs);
-  const offers = await db.jobOffer.findMany({ select: { id: true, title: true, tags: true, description: true } });
+  const offers = await db.jobOffer.findMany({
+    where: { userId: currentUserId() },
+    select: { id: true, title: true, tags: true, description: true },
+  });
   const scores = normalizeScores(
     bm25(offers.map((o) => offerTokens({ ...o, tags: o.tags as string[] })), query),
   );
@@ -43,14 +47,21 @@ export async function updatePrefilterScores(): Promise<number> {
 }
 
 // The profile page saves the profile and the preferences at once; coalesce
-// those into one recompute instead of two racing transactions.
-const globalForScoring = globalThis as unknown as { prefilterTimer?: ReturnType<typeof setTimeout> };
+// those into one recompute per user instead of two racing transactions.
+// The timer callback keeps the user's request context.
+const globalForScoring = globalThis as unknown as { prefilterTimers?: Map<string, ReturnType<typeof setTimeout>> };
+const prefilterTimers = (globalForScoring.prefilterTimers ??= new Map());
 
 export function schedulePrefilterUpdate(delayMs = 1000) {
-  clearTimeout(globalForScoring.prefilterTimer);
-  globalForScoring.prefilterTimer = setTimeout(() => {
-    updatePrefilterScores().catch((error) => console.error("Keyword ranking failed", error));
-  }, delayMs);
+  const userId = currentUserId();
+  clearTimeout(prefilterTimers.get(userId));
+  prefilterTimers.set(
+    userId,
+    setTimeout(() => {
+      prefilterTimers.delete(userId);
+      updatePrefilterScores().catch((error) => console.error("Keyword ranking failed", error));
+    }, delayMs),
+  );
 }
 
 /**
@@ -60,6 +71,7 @@ export function schedulePrefilterUpdate(delayMs = 1000) {
 export async function selectCandidates(limit: number, currentProfileHash: string) {
   const offers = await db.jobOffer.findMany({
     where: {
+      userId: currentUserId(),
       NOT: [
         { workMode: "remote", remoteEligible: "no" },
         { workMode: "relocation", visaSponsorship: "no" },
@@ -90,7 +102,7 @@ const OUTPUT_TOKENS = 700;
 export async function estimateScoring(limit = env.SCORE_TOP_N): Promise<ScoreEstimate> {
   const { profile, prefs, hash } = await loadProfile();
   const candidates = await selectCandidates(limit, hash);
-  const alreadyScored = await db.matchScore.count({ where: { profileHash: hash } });
+  const alreadyScored = await db.matchScore.count({ where: { profileHash: hash, offer: { userId: currentUserId() } } });
   const systemTokens = PROMPT_OVERHEAD_TOKENS + profileForPrompt(profile, prefs).length / CHARS_PER_TOKEN;
   let cost = 0;
   candidates.forEach((offer, i) => {

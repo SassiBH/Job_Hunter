@@ -10,7 +10,19 @@ const EnvSchema = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default("claude-sonnet-5-5"),
   ANTHROPIC_FALLBACKS: z.enum(["default", "off"]).default("default"),
-  // Which AI to use: anthropic (paid), gemini (free tier) or ollama (local, free).
+  // Anyone can create an account while true; set false to close sign-up after creating yours.
+  ALLOW_SIGNUP: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
+  // Let every user use the server's AI (below) instead of their own key. Off by
+  // default: with a paid key, all users' requests would be billed to you.
+  SHARE_SERVER_AI: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
+  // The server's AI, offered to users when SHARE_SERVER_AI=true:
+  // anthropic (paid), gemini (free tier, server's key) or ollama (local, free).
   AI_PROVIDER: z.enum(["anthropic", "gemini", "ollama"]).default("anthropic"),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default("gemini-3.8-flash"),

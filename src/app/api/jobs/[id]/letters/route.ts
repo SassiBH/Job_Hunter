@@ -1,3 +1,4 @@
+import { withUser } from "@/lib/auth/route";
 import { connection } from "next/server";
 import { z } from "zod";
 import { errorResponse } from "@/lib/api";
@@ -16,7 +17,7 @@ const GenerateBody = z.object({
 });
 
 /** All versions for this offer, newest first. */
-export async function GET(_request: Request, ctx: RouteContext<"/api/jobs/[id]/letters">) {
+async function handleGET(_request: Request, ctx: RouteContext<"/api/jobs/[id]/letters">) {
   // Reads the database: must run per request, never be prerendered at build time.
   await connection();
   try {
@@ -28,7 +29,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/jobs/[id]/l
 }
 
 /** Generate a new version with Claude. */
-export async function POST(request: Request, ctx: RouteContext<"/api/jobs/[id]/letters">) {
+async function handlePOST(request: Request, ctx: RouteContext<"/api/jobs/[id]/letters">) {
   try {
     const { id } = await ctx.params;
     const { tone, language } = GenerateBody.parse(await request.json().catch(() => ({})));
@@ -37,3 +38,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/jobs/[id]/l
     return errorResponse(error);
   }
 }
+
+// Every route requires a signed-in user; see lib/auth/route.ts.
+export const GET = withUser(handleGET);
+export const POST = withUser(handlePOST);

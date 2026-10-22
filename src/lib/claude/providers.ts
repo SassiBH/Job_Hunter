@@ -1,30 +1,34 @@
 import { z } from "zod";
+import { currentAi } from "@/lib/auth/context";
 import { env, MissingKeyError } from "@/lib/env";
 
-// Free alternatives to Claude, selected with AI_PROVIDER: Google Gemini (free
-// API tier) and Ollama (local models). Both return JSON that is validated with
-// the same Zod schemas as Claude's structured output.
+// Free alternatives to Claude: Google Gemini (free API tier, each user can use
+// their own key) and Ollama (local models, server-wide). Both return JSON that
+// is validated with the same Zod schemas as Claude's structured output. Which
+// one a request uses comes from the user's settings (see lib/auth/ai.ts).
 
 export type Provider = "anthropic" | "gemini" | "ollama";
 
 /** Is the selected provider configured? (Ollama needs no key; it must be running.) */
 export function aiConfigured(): boolean {
-  if (env.AI_PROVIDER === "gemini") return Boolean(env.GEMINI_API_KEY);
-  if (env.AI_PROVIDER === "ollama") return true;
+  const ai = currentAi();
+  if (ai.provider === "gemini") return Boolean(ai.geminiKey);
+  if (ai.provider === "ollama") return true;
   return Boolean(env.ANTHROPIC_API_KEY);
 }
 
 export function requireAi(): void {
   if (aiConfigured()) return;
-  if (env.AI_PROVIDER === "gemini") {
-    throw new MissingKeyError("GEMINI_API_KEY", "Get a free key at https://aistudio.google.com/apikey, add it to .env.local and restart.");
-  }
-  throw new MissingKeyError("ANTHROPIC_API_KEY", "Add it to .env.local, or set AI_PROVIDER=gemini or AI_PROVIDER=ollama for a free option, then restart.");
+  throw new MissingKeyError(
+    "GEMINI_API_KEY",
+    "No AI is set up for your account. Open Settings and add your free Gemini API key (from https://aistudio.google.com/apikey).",
+  );
 }
 
 export function providerModel(): string {
-  if (env.AI_PROVIDER === "gemini") return env.GEMINI_MODEL;
-  if (env.AI_PROVIDER === "ollama") return env.OLLAMA_MODEL;
+  const ai = currentAi();
+  if (ai.provider === "gemini") return ai.geminiModel || env.GEMINI_MODEL;
+  if (ai.provider === "ollama") return env.OLLAMA_MODEL;
   return env.ANTHROPIC_MODEL;
 }
 
@@ -47,11 +51,13 @@ export async function callOtherProvider(system: string, user: string, schema: z.
   const jsonSchema = z.toJSONSchema(schema);
   const instructions = `${system}\n\nReply with a single JSON object only (no prose, no code fences) that matches this JSON Schema:\n${JSON.stringify(jsonSchema)}`;
 
-  if (env.AI_PROVIDER === "gemini") {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.GEMINI_MODEL)}:generateContent`;
+  const ai = currentAi();
+  if (ai.provider === "gemini") {
+    const model = ai.geminiModel || env.GEMINI_MODEL;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY! },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": ai.geminiKey ?? "" },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: instructions }] },
         contents: [{ role: "user", parts: [{ text: user }] }],
@@ -73,7 +79,7 @@ export async function callOtherProvider(system: string, user: string, schema: z.
     if (!text) throw new ProviderError(`Gemini returned no text (finish reason: ${body?.candidates?.[0]?.finishReason ?? "unknown"}).`);
     return {
       text,
-      model: env.GEMINI_MODEL,
+      model,
       inputTokens: body?.usageMetadata?.promptTokenCount ?? 0,
       outputTokens: body?.usageMetadata?.candidatesTokenCount ?? 0,
     };
@@ -118,5 +124,22 @@ export function parseJson<T extends z.ZodType>(text: string, schema: T): z.infer
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
+  }
+}
+
+/** Check a Gemini key with a free request (list models). Returns an error message, or null if valid. */
+export async function checkGeminiKey(key: string): Promise<string | null> {
+  try {
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", {
+      headers: { "x-goog-api-key": key },
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (res.ok) return null;
+    const body = await res.json().catch(() => null);
+    return res.status === 400 || res.status === 401 || res.status === 403
+      ? "Google rejected this key. Copy it again from https://aistudio.google.com/apikey."
+      : `Google returned an error: ${body?.error?.message ?? `HTTP ${res.status}`}`;
+  } catch {
+    return "Could not reach Google to check the key. Check your internet connection.";
   }
 }

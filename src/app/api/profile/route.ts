@@ -1,10 +1,11 @@
+import { withUser } from "@/lib/auth/route";
 import { connection } from "next/server";
 import { errorResponse } from "@/lib/api";
 import { getProfile, saveProfile } from "@/lib/profile";
 import { schedulePrefilterUpdate } from "@/lib/scoring";
 import { ProfileSchema } from "@/schemas/profile";
 
-export async function GET() {
+async function handleGET() {
   // Reads the database: must run per request, never be prerendered at build time.
   await connection();
   try {
@@ -14,7 +15,7 @@ export async function GET() {
   }
 }
 
-export async function PUT(request: Request) {
+async function handlePUT(request: Request) {
   try {
     const profile = ProfileSchema.parse(await request.json());
     const saved = await saveProfile(profile);
@@ -24,3 +25,7 @@ export async function PUT(request: Request) {
     return errorResponse(error);
   }
 }
+
+// Every route requires a signed-in user; see lib/auth/route.ts.
+export const GET = withUser(handleGET);
+export const PUT = withUser(handlePUT);

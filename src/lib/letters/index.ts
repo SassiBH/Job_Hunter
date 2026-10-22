@@ -1,3 +1,4 @@
+import { currentUserId } from "@/lib/auth/context";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { callStructured } from "@/lib/claude/client";
@@ -81,7 +82,7 @@ function factSources(profileText: string, offer: { title: string; description: s
 
 async function loadContext(offerId: string) {
   const [offer, stored, prefs] = await Promise.all([
-    db.jobOffer.findUnique({ where: { id: offerId } }),
+    db.jobOffer.findFirst({ where: { id: offerId, userId: currentUserId() } }),
     getProfile(),
     getPreferences(),
   ]);
@@ -139,7 +140,7 @@ export async function generateLetter(offerId: string, tone: Tone, language: Lett
 }
 
 export async function updateLetter(id: string, subject: string, body: string): Promise<LetterJson> {
-  const existing = await db.coverLetter.findUnique({ where: { id } });
+  const existing = await db.coverLetter.findFirst({ where: { id, offer: { userId: currentUserId() } } });
   if (!existing) throw new LetterNotFoundError();
   const { offer, profileText } = await loadContext(existing.offerId);
   // Re-check, so numbers you type yourself are flagged too.
@@ -152,7 +153,7 @@ export async function updateLetter(id: string, subject: string, body: string): P
 }
 
 export async function listLetters(offerId: string): Promise<LetterJson[]> {
-  const rows = await db.coverLetter.findMany({ where: { offerId }, orderBy: { version: "desc" } });
+  const rows = await db.coverLetter.findMany({ where: { offerId, offer: { userId: currentUserId() } }, orderBy: { version: "desc" } });
   return rows.map(toLetterJson);
 }
 
@@ -175,7 +176,7 @@ export function buildHeader(profile: Profile, offer: { company: string; location
 
 /** Everything needed to render or export one letter. */
 export async function getLetterForExport(id: string) {
-  const row = await db.coverLetter.findUnique({ where: { id }, include: { offer: true } });
+  const row = await db.coverLetter.findFirst({ where: { id, offer: { userId: currentUserId() } }, include: { offer: true } });
   if (!row) throw new LetterNotFoundError();
   const stored = await getProfile();
   const letter = toLetterJson(row);

@@ -1,3 +1,4 @@
+import { currentUserId } from "@/lib/auth/context";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { callStructured } from "@/lib/claude/client";
@@ -118,7 +119,7 @@ async function reviewWithClaude(content: TailoredContent, profile: Profile): Pro
 
 export async function generateResume(offerId: string, language: LetterLanguage): Promise<ResumeJson> {
   const [offer, { profile, prefs, hash }] = await Promise.all([
-    db.jobOffer.findUnique({ where: { id: offerId } }),
+    db.jobOffer.findFirst({ where: { id: offerId, userId: currentUserId() } }),
     currentProfile(),
   ]);
   if (!offer) throw new ResumeNotFoundError("Job offer");
@@ -177,7 +178,7 @@ export async function generateResume(offerId: string, language: LetterLanguage):
 }
 
 async function loadRow(id: string) {
-  const row = await db.tailoredResume.findUnique({ where: { id }, include: { offer: true } });
+  const row = await db.tailoredResume.findFirst({ where: { id, offer: { userId: currentUserId() } }, include: { offer: true } });
   if (!row) throw new ResumeNotFoundError();
   return row;
 }
@@ -210,7 +211,7 @@ export async function setFlagDismissed(id: string, flag: string, dismissed: bool
 
 export async function listResumes(offerId: string): Promise<ResumeJson[]> {
   const [rows, { hash }] = await Promise.all([
-    db.tailoredResume.findMany({ where: { offerId }, orderBy: { version: "desc" } }),
+    db.tailoredResume.findMany({ where: { offerId, offer: { userId: currentUserId() } }, orderBy: { version: "desc" } }),
     currentProfile(),
   ]);
   return rows.map((r) => toJson(r, hash));

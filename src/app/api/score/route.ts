@@ -1,3 +1,4 @@
+import { withUser } from "@/lib/auth/route";
 import { connection } from "next/server";
 import { errorResponse } from "@/lib/api";
 import { requireAi } from "@/lib/claude/providers";
@@ -5,7 +6,7 @@ import { estimateScoring, runScoring } from "@/lib/scoring";
 import { latestTask, startTask } from "@/lib/tasks/runner";
 
 /** Latest scoring task plus what the next run would cost. */
-export async function GET() {
+async function handleGET() {
   // Reads the database: must run per request, never be prerendered at build time.
   await connection();
   try {
@@ -17,7 +18,7 @@ export async function GET() {
 }
 
 /** Score the top keyword matches with Claude in the background. */
-export async function POST() {
+async function handlePOST() {
   try {
     // Fail fast (missing key, empty profile) instead of starting a doomed task.
     requireAi();
@@ -28,3 +29,7 @@ export async function POST() {
     return errorResponse(error);
   }
 }
+
+// Every route requires a signed-in user; see lib/auth/route.ts.
+export const GET = withUser(handleGET);
+export const POST = withUser(handlePOST);

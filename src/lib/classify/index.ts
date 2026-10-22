@@ -1,3 +1,4 @@
+import { currentUserId } from "@/lib/auth/context";
 import { aiConfigured } from "@/lib/claude/providers";
 import { createHash } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
@@ -81,6 +82,7 @@ export async function classifyStaleOffers(
   const prefs = await getPreferences();
   const home = homeFromPreferences(prefs);
   const offers = await db.jobOffer.findMany({
+    where: { userId: currentUserId() },
     select: {
       id: true, source: true, title: true, location: true, description: true,
       remoteHint: true, visaHint: true, classifiedWith: true, visaAi: true,

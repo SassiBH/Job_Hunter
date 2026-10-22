@@ -1,3 +1,4 @@
+import { currentUserId } from "@/lib/auth/context";
 import { callStructured } from "@/lib/claude/client";
 import { db } from "@/lib/db";
 import { cleanProfile, emptyProfile, ProfileSchema, type Profile } from "@/schemas/profile";
@@ -7,7 +8,7 @@ import {
   type Preferences,
 } from "@/schemas/preferences";
 
-const PROFILE_ID = 1;
+// Everything here is for the signed-in user (see lib/auth/context.ts).
 
 export interface StoredProfile {
   profile: Profile;
@@ -17,7 +18,7 @@ export interface StoredProfile {
 }
 
 export async function getProfile(): Promise<StoredProfile | null> {
-  const row = await db.profile.findUnique({ where: { id: PROFILE_ID } });
+  const row = await db.profile.findUnique({ where: { userId: currentUserId() } });
   if (!row) return null;
   // Fill any fields added to the schema after this row was saved.
   const parsed = ProfileSchema.safeParse({ ...emptyProfile(), ...(row.data as object) });
@@ -37,9 +38,10 @@ export async function saveProfile(
   const resumeFields = resume
     ? { rawResumeText: resume.rawText, resumeFileName: resume.fileName }
     : {};
+  const userId = currentUserId();
   const row = await db.profile.upsert({
-    where: { id: PROFILE_ID },
-    create: { id: PROFILE_ID, data, ...resumeFields },
+    where: { userId },
+    create: { userId, data, ...resumeFields },
     update: { data, ...resumeFields },
   });
   return {
@@ -62,7 +64,7 @@ export async function extractProfile(resumeText: string, fileKind: string): Prom
 }
 
 export async function getPreferences(): Promise<Preferences> {
-  const row = await db.searchPreferences.findUnique({ where: { id: PROFILE_ID } });
+  const row = await db.searchPreferences.findFirst({ where: { profile: { userId: currentUserId() } } });
   if (!row) return defaultPreferences();
   const parsed = PreferencesSchema.safeParse({ ...defaultPreferences(), ...(row.data as object) });
   return parsed.success ? parsed.data : defaultPreferences();
@@ -79,14 +81,15 @@ export async function savePreferences(prefs: Preferences): Promise<Preferences> 
     homeCity: prefs.homeCity.trim(),
   });
   // Preferences hang off the profile; create an empty profile if needed.
-  await db.profile.upsert({
-    where: { id: PROFILE_ID },
-    create: { id: PROFILE_ID, data: emptyProfile() },
+  const userId = currentUserId();
+  const profile = await db.profile.upsert({
+    where: { userId },
+    create: { userId, data: emptyProfile() },
     update: {},
   });
   await db.searchPreferences.upsert({
-    where: { id: PROFILE_ID },
-    create: { id: PROFILE_ID, profileId: PROFILE_ID, data },
+    where: { profileId: profile.id },
+    create: { profileId: profile.id, data },
     update: { data },
   });
   return data;

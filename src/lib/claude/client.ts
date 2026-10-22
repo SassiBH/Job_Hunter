@@ -4,6 +4,7 @@ import type { z } from "zod";
 import { db } from "@/lib/db";
 import { env, requireAnthropicKey } from "@/lib/env";
 import { estimateCostUsd } from "./pricing";
+import { currentAi, currentUserId } from "@/lib/auth/context";
 import { loadPrompt } from "./prompts";
 import { callOtherProvider, parseJson, ProviderError, requireAi } from "./providers";
 
@@ -52,7 +53,7 @@ export async function callStructured<T extends z.ZodType>(
   opts: StructuredCallOptions<T>,
 ): Promise<z.infer<T>> {
   const { system, user } = await loadPrompt(opts.prompt, opts.vars);
-  if (env.AI_PROVIDER !== "anthropic") return callFree(opts, system, user);
+  if (currentAi().provider !== "anthropic") return callFree(opts, system, user);
   const model = env.ANTHROPIC_MODEL;
   const useFallbacks = env.ANTHROPIC_FALLBACKS === "default" && FALLBACK_MODELS.test(model);
   const started = Date.now();
@@ -87,6 +88,7 @@ export async function callStructured<T extends z.ZodType>(
   };
   await db.claudeUsage.create({
     data: {
+      userId: currentUserId(),
       feature: opts.feature,
       model: response.model,
       ...counts,
@@ -125,6 +127,7 @@ async function callFree<T extends z.ZodType>(opts: StructuredCallOptions<T>, sys
     }
     await db.claudeUsage.create({
       data: {
+        userId: currentUserId(),
         feature: opts.feature,
         model: raw.model,
         inputTokens: raw.inputTokens,
@@ -138,7 +141,7 @@ async function callFree<T extends z.ZodType>(opts: StructuredCallOptions<T>, sys
     if (parsed !== null) return parsed;
     prompt = `${user}\n\nYour previous answer was not valid JSON matching the schema. Reply again with only the JSON object.`;
   }
-  throw new ClaudeError(`${env.AI_PROVIDER} returned output that did not match the expected format twice. Try again, or a larger model.`);
+  throw new ClaudeError(`${currentAi().provider} returned output that did not match the expected format twice. Try again, or a larger model.`);
 }
 
 function toClaudeError(error: unknown): Error {

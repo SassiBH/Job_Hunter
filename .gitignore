@@ -49,3 +49,6 @@ next-env.d.ts
 /src/generated/
 /prisma/*.db
 /prisma/*.db-journal
+
+# app secret for encrypting saved API keys (auto-created)
+/.data/

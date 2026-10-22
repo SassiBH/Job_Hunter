@@ -1,5 +1,7 @@
 import { ZodError } from "zod";
 import { ApplicationNotFoundError, InvalidAttachmentError } from "@/lib/applications";
+import { AuthError } from "@/lib/auth/accounts";
+import { NoUserContextError } from "@/lib/auth/context";
 import { ClaudeError } from "@/lib/claude/client";
 import { MissingKeyError } from "@/lib/env";
 import { LetterNotFoundError, LetterSetupError } from "@/lib/letters";
@@ -19,6 +21,12 @@ export interface ApiErrorBody {
 export function errorResponse(error: unknown): Response {
   const body = (status: number, b: ApiErrorBody) => Response.json(b, { status });
 
+  if (error instanceof AuthError) {
+    return body(error.status, { error: error.message, code: "auth" });
+  }
+  if (error instanceof NoUserContextError) {
+    return body(401, { error: "Please sign in.", code: "unauthorized" });
+  }
   if (error instanceof ZodError) {
     return body(400, { error: "Invalid data", code: "validation", details: error.issues });
   }

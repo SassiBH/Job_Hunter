@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-const settings = vi.hoisted(() => ({ provider: "gemini" as "gemini" | "ollama" | "anthropic" }));
 
 vi.mock("@/lib/env", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/env")>();
@@ -9,9 +8,6 @@ vi.mock("@/lib/env", async (importOriginal) => {
     ...actual,
     env: new Proxy(actual.env, {
       get(target, key) {
-        if (key === "AI_PROVIDER") return settings.provider;
-        if (key === "GEMINI_API_KEY") return "gemini-secret";
-        if (key === "GEMINI_MODEL") return "gemini-test";
         if (key === "OLLAMA_MODEL") return "qwen-test";
         if (key === "OLLAMA_URL") return "http://localhost:11434";
         return target[key as keyof typeof target];
@@ -25,6 +21,11 @@ vi.mock("@/lib/db", () => ({ db: { claudeUsage: { create: (...a: unknown[]) => u
 
 const { callOtherProvider, parseJson, aiConfigured } = await import("@/lib/claude/providers");
 const { callStructured, ClaudeError } = await import("@/lib/claude/client");
+const { runWithContext } = await import("@/lib/auth/context");
+
+// Provider and key come from the signed-in user's settings (request context).
+const as = <T,>(provider: "gemini" | "ollama", fn: () => Promise<T>) =>
+  runWithContext({ userId: "u1", ai: { provider, source: "user", geminiKey: "gemini-secret", geminiModel: "gemini-test" } }, fn);
 
 const Schema = z.object({ score: z.number(), notes: z.array(z.string()) });
 
@@ -45,9 +46,8 @@ afterEach(() => {
 
 describe("Gemini", () => {
   it("sends the key in a header (not the URL), asks for JSON, and returns text and token counts", async () => {
-    settings.provider = "gemini";
     const calls = mockFetch({ body: { candidates: [{ content: { parts: [{ text: '{"score": 7, "notes": []}' }] } }], usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 30 } } });
-    const result = await callOtherProvider("SYSTEM", "USER", Schema, 2000);
+    const result = await as("gemini", () => callOtherProvider("SYSTEM", "USER", Schema, 2000));
     expect(calls[0].url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent");
     expect(calls[0].url).not.toContain("secret");
     expect((calls[0].init.headers as Record<string, string>)["x-goog-api-key"]).toBe("gemini-secret");
@@ -58,30 +58,27 @@ describe("Gemini", () => {
   });
 
   it("explains free-tier limits", async () => {
-    settings.provider = "gemini";
     mockFetch({ status: 429, body: { error: { message: "Quota exceeded" } } });
-    await expect(callOtherProvider("S", "U", Schema, 100)).rejects.toThrow(/free-tier limit reached.*Quota exceeded/);
+    await expect(as("gemini", () => callOtherProvider("S", "U", Schema, 100))).rejects.toThrow(/free-tier limit reached.*Quota exceeded/);
   });
 });
 
 describe("Ollama", () => {
   it("passes the JSON schema as `format` and reads the message", async () => {
-    settings.provider = "ollama";
     const calls = mockFetch({ body: { message: { content: '{"score": 3, "notes": ["a"]}' }, prompt_eval_count: 50, eval_count: 10 } });
-    const result = await callOtherProvider("S", "U", Schema, 500);
+    const result = await as("ollama", () => callOtherProvider("S", "U", Schema, 500));
     expect(calls[0].url).toBe("http://localhost:11434/api/chat");
     const body = JSON.parse(String(calls[0].init.body));
     expect(body).toMatchObject({ model: "qwen-test", stream: false, format: { type: "object" } });
     expect(result.outputTokens).toBe(10);
-    expect(aiConfigured()).toBe(true);
+    expect(as("ollama", async () => aiConfigured())).resolves.toBe(true);
   });
 
   it("tells you how to start Ollama when it isn't running", async () => {
-    settings.provider = "ollama";
     vi.stubGlobal("fetch", async () => {
       throw new TypeError("fetch failed");
     });
-    await expect(callOtherProvider("S", "U", Schema, 100)).rejects.toThrow(/ollama pull qwen-test/);
+    await expect(as("ollama", () => callOtherProvider("S", "U", Schema, 100))).rejects.toThrow(/ollama pull qwen-test/);
   });
 });
 
@@ -93,24 +90,22 @@ describe("JSON handling", () => {
   });
 
   it("callStructured retries once on bad JSON, logs usage at $0, then succeeds", async () => {
-    settings.provider = "ollama";
     const calls = mockFetch(
       { body: { message: { content: "Sure! Here it is" }, prompt_eval_count: 5, eval_count: 5 } },
       { body: { message: { content: '{"score": 9, "notes": []}' }, prompt_eval_count: 6, eval_count: 6 } },
     );
-    const result = await callStructured({ feature: "test", prompt: "extract-profile", vars: { resume_text: "R", file_kind: "PDF" }, schema: Schema });
+    const result = await as("ollama", () => callStructured({ feature: "test", prompt: "extract-profile", vars: { resume_text: "R", file_kind: "PDF" }, schema: Schema }));
     expect(result).toEqual({ score: 9, notes: [] });
     expect(calls).toHaveLength(2);
     expect(JSON.parse(String(calls[1].init.body)).messages[1].content).toMatch(/not valid JSON/);
     expect(usage).toHaveBeenCalledTimes(2);
-    expect(usage.mock.calls[0][0].data).toMatchObject({ feature: "test", model: "qwen-test", estimatedCostUsd: 0 });
+    expect(usage.mock.calls[0][0].data).toMatchObject({ userId: "u1", feature: "test", model: "qwen-test", estimatedCostUsd: 0 });
   });
 
   it("gives up with a clear error after two bad answers", async () => {
-    settings.provider = "ollama";
     mockFetch({ body: { message: { content: "nope" } } });
     await expect(
-      callStructured({ feature: "test", prompt: "extract-profile", vars: { resume_text: "R", file_kind: "PDF" }, schema: Schema }),
+      as("ollama", () => callStructured({ feature: "test", prompt: "extract-profile", vars: { resume_text: "R", file_kind: "PDF" }, schema: Schema })),
     ).rejects.toBeInstanceOf(ClaudeError);
   });
 });

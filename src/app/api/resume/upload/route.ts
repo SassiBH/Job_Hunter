@@ -1,3 +1,4 @@
+import { withUser } from "@/lib/auth/route";
 import { aiConfigured } from "@/lib/claude/providers";
 import { errorResponse } from "@/lib/api";
 import { detectKind, extractResumeText, ResumeParseError } from "@/lib/parsing";
@@ -8,7 +9,7 @@ import { emptyProfile } from "@/schemas/profile";
 // Extraction with Claude can take a while on long resumes.
 export const maxDuration = 120;
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   try {
     const form = await request.formData().catch(() => {
       throw new ResumeParseError("The upload could not be read. Please try again.");
@@ -40,3 +41,6 @@ export async function POST(request: Request) {
     return errorResponse(error);
   }
 }
+
+// Every route requires a signed-in user; see lib/auth/route.ts.
+export const POST = withUser(handlePOST);

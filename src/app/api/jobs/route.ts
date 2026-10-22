@@ -1,8 +1,9 @@
+import { withUser } from "@/lib/auth/route";
 import { connection, type NextRequest } from "next/server";
 import { errorResponse } from "@/lib/api";
 import { JobListParams, listJobs } from "@/lib/jobs/query";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   // Reads the database: must run per request, never be prerendered at build time.
   await connection();
   try {
@@ -12,3 +13,6 @@ export async function GET(request: NextRequest) {
     return errorResponse(error);
   }
 }
+
+// Every route requires a signed-in user; see lib/auth/route.ts.
+export const GET = withUser(handleGET);

@@ -1,3 +1,4 @@
+import { withUser } from "@/lib/auth/route";
 import { z } from "zod";
 import { errorResponse } from "@/lib/api";
 import { removeApplication, updateApplication } from "@/lib/applications";
@@ -11,7 +12,7 @@ const Update = z.object({
 });
 
 /** Change status, notes or attached documents. */
-export async function PATCH(request: Request, ctx: RouteContext<"/api/applications/[id]">) {
+async function handlePATCH(request: Request, ctx: RouteContext<"/api/applications/[id]">) {
   try {
     const { id } = await ctx.params;
     return Response.json(await updateApplication(id, Update.parse(await request.json())));
@@ -21,7 +22,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/applicatio
 }
 
 /** Stop tracking. The offer and its documents are kept. */
-export async function DELETE(_request: Request, ctx: RouteContext<"/api/applications/[id]">) {
+async function handleDELETE(_request: Request, ctx: RouteContext<"/api/applications/[id]">) {
   try {
     const { id } = await ctx.params;
     await removeApplication(id);
@@ -30,3 +31,7 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/applicat
     return errorResponse(error);
   }
 }
+
+// Every route requires a signed-in user; see lib/auth/route.ts.
+export const PATCH = withUser(handlePATCH);
+export const DELETE = withUser(handleDELETE);

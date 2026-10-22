@@ -1,3 +1,4 @@
+import { currentUserId } from "@/lib/auth/context";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import type { NormalizedJob } from "@/lib/sources/types";
@@ -81,7 +82,7 @@ export async function storeJobs(jobs: NormalizedJob[]): Promise<StoreResult> {
   const batch = dedupeBatch(jobs);
   const keys = [...batch.keys()];
   const existing = await db.jobOffer.findMany({
-    where: { dedupKey: { in: keys } },
+    where: { userId: currentUserId(), dedupKey: { in: keys } },
     select: { id: true, dedupKey: true, source: true, sources: true, visaHint: true, remoteHint: true },
   });
   const byKey = new Map(existing.map((e) => [e.dedupKey, e]));
@@ -108,6 +109,7 @@ export async function storeJobs(jobs: NormalizedJob[]): Promise<StoreResult> {
     } else {
       await db.jobOffer.create({
         data: {
+          userId: currentUserId(),
           dedupKey: key,
           source: job.source,
           externalId: job.externalId,

@@ -1,19 +1,24 @@
+import { withUser } from "@/lib/auth/route";
+import { currentUserId } from "@/lib/auth/context";
 import { connection } from "next/server";
 import { errorResponse } from "@/lib/api";
 import { db } from "@/lib/db";
 
-export async function GET() {
+async function handleGET() {
   // Reads the database: must run per request, never be prerendered at build time.
   await connection();
   try {
+    const userId = currentUserId();
     const [recent, byFeature, totals] = await Promise.all([
-      db.claudeUsage.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
+      db.claudeUsage.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 50 }),
       db.claudeUsage.groupBy({
         by: ["feature"],
+        where: { userId },
         _count: { _all: true },
         _sum: { inputTokens: true, outputTokens: true, estimatedCostUsd: true },
       }),
       db.claudeUsage.aggregate({
+        where: { userId },
         _count: { _all: true },
         _sum: { inputTokens: true, outputTokens: true, estimatedCostUsd: true },
       }),
@@ -38,3 +43,6 @@ export async function GET() {
     return errorResponse(error);
   }
 }
+
+// Every route requires a signed-in user; see lib/auth/route.ts.
+export const GET = withUser(handleGET);

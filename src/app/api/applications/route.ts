@@ -1,10 +1,11 @@
+import { withUser } from "@/lib/auth/route";
 import { connection } from "next/server";
 import { z } from "zod";
 import { errorResponse } from "@/lib/api";
 import { listApplications, saveOffer, statusCounts } from "@/lib/applications";
 
 /** Every tracked application, plus counts per status. */
-export async function GET() {
+async function handleGET() {
   // Reads the database: must run per request, never be prerendered at build time.
   await connection();
   try {
@@ -16,7 +17,7 @@ export async function GET() {
 }
 
 /** Start tracking an offer. */
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   try {
     const { offerId } = z.object({ offerId: z.string().min(1) }).parse(await request.json());
     return Response.json(await saveOffer(offerId), { status: 201 });
@@ -24,3 +25,7 @@ export async function POST(request: Request) {
     return errorResponse(error);
   }
 }
+
+// Every route requires a signed-in user; see lib/auth/route.ts.
+export const GET = withUser(handleGET);
+export const POST = withUser(handlePOST);

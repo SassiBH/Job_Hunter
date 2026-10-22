@@ -1,3 +1,4 @@
+import { withUser } from "@/lib/auth/route";
 import { connection, type NextRequest } from "next/server";
 import { errorResponse } from "@/lib/api";
 import { getLetterForExport } from "@/lib/letters";
@@ -15,7 +16,7 @@ function fileName(company: string, title: string, ext: string): string {
   return `Cover letter - ${clean(company)} - ${clean(title)}.${ext}`;
 }
 
-export async function GET(request: NextRequest, ctx: RouteContext<"/api/letters/[id]/export">) {
+async function handleGET(request: NextRequest, ctx: RouteContext<"/api/letters/[id]/export">) {
   // Reads the database: must run per request, never be prerendered at build time.
   await connection();
   try {
@@ -36,3 +37,6 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/letters/
     return errorResponse(error);
   }
 }
+
+// Every route requires a signed-in user; see lib/auth/route.ts.
+export const GET = withUser(handleGET);

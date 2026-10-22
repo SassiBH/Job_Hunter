@@ -62,11 +62,12 @@ export function Dashboard() {
 
       {!status.aiReady && (
         <Alert tone="warning">
-          <strong>No AI provider is set up.</strong> In <code>.env.local</code>, either add{" "}
-          <code>ANTHROPIC_API_KEY</code> (paid), or set <code>AI_PROVIDER=gemini</code> with a free{" "}
-          <code>GEMINI_API_KEY</code> from Google AI Studio, or <code>AI_PROVIDER=ollama</code> to run a model on
-          this computer. Then restart <code>npm run dev</code>. Without AI, search, classification, keyword ranking
-          and the tracker still work.
+          <strong>No AI is set up for your account.</strong>{" "}
+          <Link href="/settings" className="font-medium underline">
+            Add your free Gemini key in Settings
+          </Link>{" "}
+          to read your resume, score jobs and write letters. Without AI, search, classification, keyword ranking and
+          the tracker still work.
         </Alert>
       )}
 
