@@ -78,3 +78,31 @@ export function profileForPrompt(profile: Profile, prefs: Preferences): string {
   }
   return lines.join("\n");
 }
+
+/** Long postings are cut to keep prompts small; requirements are usually near the top. */
+export const MAX_DESCRIPTION_CHARS = 8000;
+
+export interface PromptOffer {
+  title: string;
+  company: string;
+  location: string;
+  description: string;
+  tags: string[];
+  jobTypes: string[];
+}
+
+/** The posting as prompt variables, for cover letters and tailored resumes. */
+export function offerVars(offer: PromptOffer): Record<string, string> {
+  const description =
+    offer.description.length > MAX_DESCRIPTION_CHARS
+      ? `${offer.description.slice(0, MAX_DESCRIPTION_CHARS)}\n[…description truncated]`
+      : offer.description;
+  return {
+    title: offer.title,
+    company: offer.company,
+    location: offer.location,
+    job_types: offer.jobTypes.join(", ") || "not specified",
+    tags: offer.tags.join(", ") || "none",
+    description: description || "(no description)",
+  };
+}

@@ -7,7 +7,7 @@ Upload your resume, find matching jobs from public job APIs, filter them by work
 1. **Profile:** upload a PDF or DOCX resume, and Claude turns it into a structured, editable profile. Then set your target titles, home country, languages and relocation countries.
 2. **Search:** fetch offers from public job APIs in the background, keep the relevant ones, and merge duplicates across sources.
 3. **Classify:** label each offer local, remote (with who can apply and whether you're eligible) or relocation, plus visa sponsorship yes / no / unknown. Each label shows the sentence that justified it.
-4. **Score:** a free keyword ranking orders every offer; Claude then scores the best ones 0–100, with matched and missing skills.
+4. **Match:** a free, local keyword ranking orders every offer, and each job shows which of your skills it mentions and which skills it asks for that you don't list. No AI is used.
 5. **Apply:**
    - Write a cover letter in the posting's language.
    - Tailor your resume, checked by an honesty validator.
@@ -71,7 +71,7 @@ Gemini's free tier has daily limits, and Google uses free-tier content to improv
 **Sharing one AI with every user (optional):** set `SHARE_SERVER_AI=true` and choose `AI_PROVIDER`:
 - `ollama`: a free model running on the server. Install https://ollama.com, run `ollama pull qwen2.5:7b`, and keep Ollama running. Nothing leaves the server, but it's slow without a graphics card (minutes per letter) and lower quality.
 - `gemini`: the server's `GEMINI_API_KEY`, so every user shares one free daily limit.
-- `anthropic`: Claude with `ANTHROPIC_API_KEY`. This is paid, and **every user's requests are billed to you**: about $0.01–0.05 per letter or resume, and $0.20–0.40 to score 30 jobs. The Claude API has no free tier.
+- `anthropic`: Claude with `ANTHROPIC_API_KEY`. This is paid, and **every user's requests are billed to you**: about $0.01–0.05 per letter or resume. The Claude API has no free tier.
 
 Sharing is off by default, so a server key is never used for other users by accident.
 
@@ -92,7 +92,6 @@ Without any AI, the app still extracts your resume's text (fill the profile by h
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | With shared `gemini` | Server Gemini key; the default model (`gemini-3.8-flash`) also applies to users' own keys |
 | `OLLAMA_URL` / `OLLAMA_MODEL` | No (defaults `http://localhost:11434`, `qwen2.5:7b`) | Ollama server and model |
 | `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` / `ANTHROPIC_FALLBACKS` | With shared `anthropic` | Claude key (paid), model (default `claude-sonnet-5-5`), refusal fallback |
-| `SCORE_TOP_N` | No (default `30`) | How many of the best keyword matches the AI scores per run |
 | `JOB_SOURCES_DISABLED` | No | Comma-separated source ids to turn off, e.g. `remoteok,arbeitnow` |
 | `GREENHOUSE_BOARDS` / `LEVER_BOARDS` | No | Companies to follow, as comma-separated slugs: `gitlab` from `boards.greenhouse.io/gitlab`, `spotify` from `jobs.lever.co/spotify` |
 | `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` | No | Free at https://developer.adzuna.com (register an app) |
@@ -122,8 +121,8 @@ src/lib/parsing/    PDF / DOCX text extraction
 src/lib/profile.ts  profile + preferences persistence and extraction
 src/lib/sources/    job source adapters (one file per source), shared HTTP cache, text cleanup
 src/lib/search/     search run, relevance filter, normalization + dedup, storage
-src/lib/classify/   work mode, remote eligibility and visa classification (geo data, rules, Claude fallback)
-src/lib/scoring/    BM25 keyword pre-filter and Claude match scoring
+src/lib/classify/   work mode, remote eligibility and visa classification (geo data, rules)
+src/lib/scoring/    BM25 keyword ranking and skill matching (no AI)
 src/lib/letters/    cover letter generation, honesty check, DOCX / PDF export
 src/lib/resume/     resume tailoring, honesty validator, DOCX / PDF export
 src/lib/applications/ application tracker (status history, attached documents)
@@ -179,41 +178,20 @@ Every offer gets these labels, each stored with the sentence or field that justi
 | Work mode | local, remote, relocation, unknown | Remote: the source's flag, then the location field, then the title, then strong phrases in the description ("fully remote", "remote-first"). A perk like "remote work options" doesn't count. Otherwise the job's country (from the location, using `src/lib/classify/geo.ts`) is compared with your home country: same country is local, another country is relocation. |
 | Who can apply (remote only) | worldwide, restricted, unknown | The location field ("Europe, UTC−1 to UTC+3"), then phrases like "must be based in…", "work from anywhere in…" or "Location: …". "Customers worldwide" doesn't count. |
 | Your eligibility (remote only) | yes, no, unknown | Yes if the scope is worldwide or includes your country, its region (EMEA, MENA, Africa…), or a time zone overlapping yours. |
-| Visa sponsorship | yes, no, unknown | 1. Explicit refusals ("we cannot sponsor", "must already have the right to work"), in English, German and French. A negation earlier in the same clause also flips a positive phrase. 2. The source's flag (Arbeitnow's visa feed). 3. Explicit offers ("visa sponsorship", "Blue Card", "help with your visa"). 4. Claude, for relocation or unknown-location offers whose text mentions the topic without a clear answer (relocation help only, or a yes and a no together). |
+| Visa sponsorship | yes, no, unknown | 1. Explicit refusals ("we cannot sponsor", "must already have the right to work"), in English, German and French. A negation earlier in the same clause also flips a positive phrase. 2. The source's flag (Arbeitnow's visa feed). 3. Explicit offers ("visa sponsorship", "Blue Card", "help with your visa"). Anything else that mentions the topic without a clear answer (relocation help only, or a yes and a no together) stays "unknown", and the sentence is shown with low confidence so you can judge. |
 
-About the Claude visa check:
-- **What it sees:** only the sentences that mention the topic, not the whole description.
-- **Quote check:** it must quote the deciding sentence, and the quote is checked against the listing. A quote that isn't found verbatim is shown with a warning and low confidence.
-- **Caching:** answers are cached per listing content.
-- **Limit:** at most 40 checks per run.
-- **Without a key:** ambiguous offers stay "unknown".
+Classification uses no AI, so it never uses your AI quota.
 
 Classification runs at the end of every search, again for all offers when you change your home country or city, and on demand with "Re-run classification" on the Jobs page. Only offers whose listing, home location or rules changed are processed. If you change the rules, bump `CLASSIFIER_VERSION` in `src/lib/classify/index.ts`.
 
 The place list in `geo.ts` covers about 100 countries and the cities common in these sources. An unrecognized place gives "unknown", never a guess; add rows to the list as needed.
 
-## Match scoring
+## Job matching
 
-Scoring runs in two stages, to keep Claude costs low.
+Matching is free and runs locally; it uses no AI, so it never touches your AI quota. (AI scoring was removed: Gemini's free tier allows about 20 requests a day, and scoring one search needed 30.)
 
-**1. Keyword pre-filter (free).** A local BM25 ranking compares every offer with your profile. Target titles count most, then hard skills and your current title, then recent roles, project technologies and certifications. It runs after every search and whenever you save your profile. "Best match first" uses it for offers Claude hasn't scored yet; the card shows it as "keywords N%".
-
-**2. AI scoring (automatic).** When a search finishes, the AI scores the best keyword matches not yet scored, in the background; there is nothing to click. The default is 30 per search (`SCORE_TOP_N`). The Jobs page shows its progress, and the list refreshes when it's done.
-
-Each answer has:
-- a score from 0 to 100,
-- matched skills,
-- missing skills,
-- a 2–3 sentence explanation.
-
-How it handles quality, cost and safety:
-- **Matched skills:** each one is checked against your profile text, and any Claude names that isn't in your profile is dropped.
-- **Untrusted postings:** a job posting is treated as data. The prompt tells Claude to ignore instructions inside it.
-- **Cost:** your profile is in the system prompt with prompt caching, so later calls in a run read it from cache at about 10% of the input price. Claude runs at low effort, and descriptions are cut at 8,000 characters.
-- **Skipped offers:** remote jobs you're not eligible for and jobs abroad that say they don't sponsor visas.
-- **Outdated scores:** a score is tied to your profile and to the listing's content. If either changes, the score is shown as outdated (*) and re-scored on the next run.
-
-The prompt is `prompts/score-match.md`.
+- **Match score:** a BM25 keyword ranking compares every offer with your profile. Target titles count most, then hard skills and your current title, then recent roles, project technologies and certifications. It's shown as 0–100, relative to your best offer, and "Best match first" sorts by it. It updates after every search and whenever you save your profile.
+- **Skills:** each job lists your skills that the posting mentions (✓) and well-known skills it asks for that your profile doesn't list (✗). Common spellings count as the same skill (React / ReactJS, Node.js / NodeJS), and names match whole words only, so Java doesn't match JavaScript. The list is in `src/lib/scoring/skills.ts`.
 
 ## Cover letters
 
@@ -312,4 +290,4 @@ Each file in `prompts/` has a `<!-- system -->` section followed by a `<!-- user
 
 ## Token usage and cost
 
-Every AI call is still logged in the `ClaudeUsage` table with its token counts and estimated cost (Gemini and Ollama calls cost $0). There is no Usage page; the scoring panel shows the estimated cost before a Claude run. Prices are in `src/lib/claude/pricing.ts`; update them if Anthropic's pricing changes.
+Every AI call is still logged in the `ClaudeUsage` table with its token counts and estimated cost (Gemini and Ollama calls cost $0). There is no Usage page. Prices are in `src/lib/claude/pricing.ts`; update them if Anthropic's pricing changes.

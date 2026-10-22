@@ -28,8 +28,6 @@ const EnvSchema = z.object({
   GEMINI_MODEL: z.string().default("gemini-3.8-flash"),
   OLLAMA_URL: z.string().default("http://localhost:11434"),
   OLLAMA_MODEL: z.string().default("qwen2.5:7b"),
-  // How many top keyword matches are sent to Claude for scoring per run.
-  SCORE_TOP_N: z.coerce.number().int().min(1).max(200).default(30),
   ADZUNA_APP_ID: z.string().optional(),
   ADZUNA_APP_KEY: z.string().optional(),
   JOOBLE_API_KEY: z.string().optional(),

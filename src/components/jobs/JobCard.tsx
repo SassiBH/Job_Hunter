@@ -45,7 +45,7 @@ export function JobCard({ job, nameOf }: { job: JobSummary; nameOf: (id: string)
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <ScorePill match={job.match} prefilterScore={job.prefilterScore} />
+          <ScorePill score={job.prefilterScore} />
           <span className="text-xs text-faint">{timeAgo(job.postedAt ?? job.firstSeenAt)}</span>
         </div>
       </div>
@@ -58,16 +58,12 @@ export function JobCard({ job, nameOf }: { job: JobSummary; nameOf: (id: string)
         ))}
       </div>
 
-      {job.match ? (
-        <>
-          <p className="mt-2 line-clamp-2 text-sm text-muted">{job.match.explanation}</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <SkillTags skills={job.match.matchedSkills} tone="match" limit={5} />
-            <SkillTags skills={job.match.missingSkills} tone="missing" limit={3} />
-          </div>
-        </>
-      ) : (
-        job.snippet && <p className="mt-2 line-clamp-2 text-sm text-muted">{job.snippet}</p>
+      {job.snippet && <p className="mt-2 line-clamp-2 text-sm text-muted">{job.snippet}</p>}
+      {job.skills && job.skills.matched.length + job.skills.missing.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <SkillTags skills={job.skills.matched} tone="match" limit={5} />
+          <SkillTags skills={job.skills.missing} tone="missing" limit={3} />
+        </div>
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">

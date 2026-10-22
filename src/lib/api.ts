@@ -8,7 +8,6 @@ import { LetterNotFoundError, LetterSetupError } from "@/lib/letters";
 import { RtlPdfUnsupportedError } from "@/lib/letters/export/pdf";
 import { ResumeNotFoundError, ResumeSetupError, UnresolvedFlagsError } from "@/lib/resume";
 import { ResumeParseError } from "@/lib/parsing";
-import { ScoringSetupError } from "@/lib/scoring";
 import { SearchSetupError } from "@/lib/search/run";
 
 export interface ApiErrorBody {
@@ -38,7 +37,6 @@ export function errorResponse(error: unknown): Response {
   }
   if (
     error instanceof SearchSetupError ||
-    error instanceof ScoringSetupError ||
     error instanceof LetterSetupError ||
     error instanceof ResumeSetupError
   ) {

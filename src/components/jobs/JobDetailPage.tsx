@@ -11,7 +11,7 @@ import type { JobDetail } from "@/lib/jobs/query";
 import { TrackerControl } from "@/components/applications/TrackerControl";
 import { ClassificationBadges } from "./ClassificationBadges";
 import { Badge, SourceLink } from "./JobCard";
-import { scoreTone, SkillTags } from "./MatchBits";
+import { ScorePill, SkillTags } from "./MatchBits";
 import { useSources } from "./useSources";
 
 const FIELD_LABELS: Record<Evidence["field"], string> = {
@@ -40,46 +40,32 @@ const CONFIDENCE_TONE: Record<Evidence["confidence"], "green" | "amber" | "slate
 };
 
 function MatchCard({ job }: { job: JobDetail }) {
-  const m = job.match;
-  if (!m) {
-    return (
-      <Card title="Match">
-        <p className="text-sm text-muted">
-          Not scored by AI yet
-          {job.prefilterScore != null && ` (keyword relevance ${Math.round(job.prefilterScore)}%)`}. The AI scores the best matches after each search.
-        </p>
-      </Card>
-    );
-  }
+  const skills = job.skills;
   return (
     <Card
       title="Match"
-      description={`Scored by AI ${timeAgo(m.scoredAt)}`}
-      actions={
-        <span className={`rounded-lg px-3 py-1.5 text-2xl font-semibold tabular-nums ${scoreTone(m.score)}`}>{m.score}</span>
-      }
+      description="Computed from your profile's skills and keywords, without AI."
+      actions={job.prefilterScore != null && <ScorePill score={job.prefilterScore} />}
     >
-      {m.outdated && (
-        <div className="mb-3">
-          <Alert tone="warning">Your profile or this listing changed since this score. It will be re-scored on the next scoring run.</Alert>
-        </div>
-      )}
-      <p className="text-sm leading-relaxed text-fg">{m.explanation}</p>
-      {m.matchedSkills.length > 0 && (
-        <div className="mt-4">
-          <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted">You have</p>
-          <div className="flex flex-wrap gap-1.5">
-            <SkillTags skills={m.matchedSkills} tone="match" />
+      {!skills ? (
+        <p className="text-sm text-muted">Add your skills on the Profile page to see which ones this job asks for.</p>
+      ) : (
+        <>
+          <div>
+            <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted">Your skills it mentions</p>
+            <div className="flex flex-wrap gap-1.5">
+              {skills.matched.length ? <SkillTags skills={skills.matched} tone="match" /> : <span className="text-sm text-faint">None of your listed skills</span>}
+            </div>
           </div>
-        </div>
-      )}
-      {m.missingSkills.length > 0 && (
-        <div className="mt-3">
-          <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted">Missing or not shown in your profile</p>
-          <div className="flex flex-wrap gap-1.5">
-            <SkillTags skills={m.missingSkills} tone="missing" />
-          </div>
-        </div>
+          {skills.missing.length > 0 && (
+            <div className="mt-3">
+              <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted">It also mentions (not in your profile)</p>
+              <div className="flex flex-wrap gap-1.5">
+                <SkillTags skills={skills.missing} tone="missing" />
+              </div>
+            </div>
+          )}
+        </>
       )}
     </Card>
   );

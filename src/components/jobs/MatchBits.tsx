@@ -1,5 +1,3 @@
-import type { JobMatch } from "@/lib/jobs/query";
-
 export function scoreTone(score: number) {
   if (score >= 85) return "bg-success text-on-primary";
   if (score >= 70) return "bg-success-soft text-success";
@@ -7,23 +5,15 @@ export function scoreTone(score: number) {
   return "bg-chip text-fg";
 }
 
-/** The score pill on a job card; falls back to the free keyword score. */
-export function ScorePill({ match, prefilterScore }: { match: JobMatch | null; prefilterScore: number | null }) {
-  if (match) {
-    return (
-      <span
-        title={match.outdated ? "Your profile or the listing changed since this score" : "AI match score"}
-        className={`inline-flex min-w-10 items-center justify-center rounded-md px-2 py-1 text-sm font-semibold tabular-nums ${scoreTone(match.score)} ${match.outdated ? "opacity-60" : ""}`}
-      >
-        {match.score}
-        {match.outdated && <span className="ml-0.5 text-xs">*</span>}
-      </span>
-    );
-  }
-  if (prefilterScore == null) return null;
+/** Keyword match, 0–100 relative to your best offer (free, computed locally). */
+export function ScorePill({ score }: { score: number | null }) {
+  if (score == null) return null;
   return (
-    <span title="Keyword relevance (not scored by AI yet)" className="text-xs tabular-nums text-faint">
-      keywords {Math.round(prefilterScore)}%
+    <span
+      title="Keyword match with your profile, relative to your best offer"
+      className={`inline-flex min-w-10 items-center justify-center rounded-md px-2 py-1 text-sm font-semibold tabular-nums ${scoreTone(score)}`}
+    >
+      {Math.round(score)}
     </span>
   );
 }

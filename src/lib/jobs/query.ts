@@ -2,10 +2,9 @@ import { currentUserId } from "@/lib/auth/context";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { contentHash } from "@/lib/classify";
 import { countryName } from "@/lib/classify/geo";
-import { getPreferences, getProfile } from "@/lib/profile";
-import { profileHash } from "@/lib/scoring/profile";
+import { getProfile } from "@/lib/profile";
+import { matchSkills, type SkillMatch } from "@/lib/scoring/skills";
 import type { Arrangement, Evidence, RemoteScopeKind, TriState, WorkMode } from "@/lib/classify/types";
 import type { SourceRef } from "@/lib/search/store";
 
@@ -24,7 +23,7 @@ export const JobListParams = z.object({
     .default("0")
     .transform((v) => v === "1"),
   sort: z.enum(["match", "newest"]).default("match").catch("match"),
-  /** Only offers Claude scored at least this high; 0 = no filter. */
+  /** Only offers with a keyword match at least this high; 0 = no filter. */
   minScore: z.coerce.number().int().min(0).max(100).default(0).catch(0),
   /** Only offers posted within this many days; 0 = any time. */
   postedWithinDays: z.coerce.number().int().min(0).max(365).default(0),
@@ -63,17 +62,8 @@ export interface JobSummary {
   visaSponsorship: TriState | null;
   /** Free keyword relevance, 0-100 relative to the best offer. */
   prefilterScore: number | null;
-  match: JobMatch | null;
-}
-
-export interface JobMatch {
-  score: number;
-  matchedSkills: string[];
-  missingSkills: string[];
-  explanation: string;
-  scoredAt: string;
-  /** The profile or the listing changed since this score was computed. */
-  outdated: boolean;
+  /** Your skills the posting mentions, and known skills it asks for that you don't list; null without a profile. */
+  skills: SkillMatch | null;
 }
 
 export interface JobDetail extends JobSummary {
@@ -96,28 +86,17 @@ export interface JobListResult {
   facets: { sources: { source: string; count: number }[]; workMode: Facet[]; visa: Facet[]; country: Facet[] };
 }
 
-type Row = Prisma.JobOfferGetPayload<{ include: { match: true } }>;
+type Row = Prisma.JobOfferGetPayload<object>;
 
-/** Hash of the current profile, to flag scores computed from an older one. */
-async function currentProfileHash(): Promise<string | null> {
+/** Your hard skills and project technologies, for skill matching; null without a profile. */
+async function profileSkills(): Promise<string[] | null> {
   const stored = await getProfile();
-  return stored ? profileHash(stored.profile, await getPreferences()) : null;
+  if (!stored) return null;
+  const { skills, projects } = stored.profile;
+  return [...new Set([...skills.hard, ...projects.flatMap((p) => p.technologies)])];
 }
 
-function toMatch(row: Row, profileHashNow: string | null): JobMatch | null {
-  const m = row.match;
-  if (!m) return null;
-  return {
-    score: m.score,
-    matchedSkills: m.matchedSkills as string[],
-    missingSkills: m.missingSkills as string[],
-    explanation: m.explanation,
-    scoredAt: m.createdAt.toISOString(),
-    outdated: m.profileHash !== profileHashNow || m.offerHash !== contentHash(row),
-  };
-}
-
-function toSummary(row: Row, profileHashNow: string | null): JobSummary {
+function toSummary(row: Row, yourSkills: string[] | null): JobSummary {
   const snippet = row.description.replace(/\s+/g, " ").slice(0, 240);
   return {
     id: row.id,
@@ -147,7 +126,7 @@ function toSummary(row: Row, profileHashNow: string | null): JobSummary {
     remoteEligible: row.remoteEligible as TriState | null,
     visaSponsorship: row.visaSponsorship as TriState | null,
     prefilterScore: row.prefilterScore,
-    match: toMatch(row, profileHashNow),
+    skills: yourSkills ? matchSkills(yourSkills, `${row.title}\n${(row.tags as string[]).join(" ")}\n${row.description}`) : null,
   };
 }
 
@@ -186,27 +165,19 @@ export async function listJobs(params: JobListParams): Promise<JobListResult> {
   if (params.visa) where.visaSponsorship = params.visa;
   if (params.country) where.country = params.country;
   if (params.hideIneligible) where.NOT = { workMode: "remote", remoteEligible: "no" };
-  if (params.minScore > 0) where.matchScore = { gte: params.minScore };
+  if (params.minScore > 0) where.prefilterScore = { gte: params.minScore };
 
   const newest: Prisma.JobOfferOrderByWithRelationInput[] = [
     { postedAt: { sort: "desc", nulls: "last" } },
     { firstSeenAt: "desc" },
   ];
-  // Best match: Claude score, then the free keyword score for unscored offers.
   const orderBy: Prisma.JobOfferOrderByWithRelationInput[] =
-    params.sort === "match"
-      ? [
-          { matchScore: { sort: "desc", nulls: "last" } },
-          { prefilterScore: { sort: "desc", nulls: "last" } },
-          ...newest,
-        ]
-      : newest;
+    params.sort === "match" ? [{ prefilterScore: { sort: "desc", nulls: "last" } }, ...newest] : newest;
 
-  const [rows, total, sources, modes, visas, countries, hashNow] = await Promise.all([
+  const [rows, total, sources, modes, visas, countries, yourSkills] = await Promise.all([
     db.jobOffer.findMany({
       where,
       orderBy,
-      include: { match: true },
       skip: (params.page - 1) * params.pageSize,
       take: params.pageSize,
     }),
@@ -215,11 +186,11 @@ export async function listJobs(params: JobListParams): Promise<JobListResult> {
     db.jobOffer.groupBy({ by: ["workMode"], where: { userId }, _count: { _all: true } }),
     db.jobOffer.groupBy({ by: ["visaSponsorship"], where: { userId }, _count: { _all: true } }),
     db.jobOffer.groupBy({ by: ["country"], where: { userId }, _count: { _all: true } }),
-    currentProfileHash(),
+    profileSkills(),
   ]);
 
   return {
-    items: rows.map((row) => toSummary(row, hashNow)),
+    items: rows.map((row) => toSummary(row, yourSkills)),
     total,
     page: params.page,
     pageSize: params.pageSize,
@@ -235,13 +206,13 @@ export async function listJobs(params: JobListParams): Promise<JobListResult> {
 }
 
 export async function getJob(id: string): Promise<JobDetail | null> {
-  const [row, hashNow] = await Promise.all([
-    db.jobOffer.findFirst({ where: { id, userId: currentUserId() }, include: { match: true } }),
-    currentProfileHash(),
+  const [row, yourSkills] = await Promise.all([
+    db.jobOffer.findFirst({ where: { id, userId: currentUserId() } }),
+    profileSkills(),
   ]);
   return row
     ? {
-        ...toSummary(row, hashNow),
+        ...toSummary(row, yourSkills),
         description: row.description,
         evidence: (row.evidence as unknown as Evidence[] | null) ?? [],
         classifiedAt: row.classifiedAt?.toISOString() ?? null,

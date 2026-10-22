@@ -22,7 +22,7 @@ const include = {
   offer: {
     select: {
       id: true, title: true, company: true, location: true, url: true, source: true,
-      workMode: true, country: true, visaSponsorship: true, matchScore: true, postedAt: true,
+      workMode: true, country: true, visaSponsorship: true, prefilterScore: true, postedAt: true,
     },
   },
   coverLetter: { select: { id: true, version: true, language: true, updatedAt: true } },

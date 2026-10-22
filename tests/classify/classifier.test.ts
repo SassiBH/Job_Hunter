@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ClassifiableOffer, HomeLocation } from "@/lib/classify/types";
 import { classifyVisaRules } from "@/lib/classify/visa";
-import { quoteIsInText, visaAiEvidence, type VisaAiResult } from "@/lib/classify/visaAi";
 import { classifyWorkMode, homeFromPreferences } from "@/lib/classify/workMode";
 
 vi.mock("@/lib/db", () => ({ db: {} }));
-const { classifyOffer, contentHash, fingerprint } = await import("@/lib/classify");
+const { classifyOffer, fingerprint } = await import("@/lib/classify");
 
 const home: HomeLocation = homeFromPreferences({ homeCountry: "Tunisia", homeCity: "Tunis" });
 
@@ -170,45 +169,21 @@ describe("visa rules", () => {
     expect(r.mentions).toHaveLength(2);
   });
 
-  it("no mention at all is unknown and not worth asking Claude", () => {
+  it("no mention at all is unknown and not ambiguous", () => {
     expect(visa("We build bikes.")).toMatchObject({ label: "unknown", ambiguous: false, mentions: [] });
   });
 });
 
-describe("Claude visa fallback", () => {
-  const ai = (o: Partial<VisaAiResult>): VisaAiResult => ({
-    hash: "h",
-    label: "yes",
-    quote: "We sponsor visas.",
-    quoteFound: true,
-    explanation: "Explicit sponsorship.",
-    ...o,
-  });
-
-  it("checks that the quote is really in the listing", () => {
-    expect(quoteIsInText("we  sponsor\nvisas", "Hello. We sponsor visas. Bye")).toBe(true);
-    expect(quoteIsInText("We sponsor everyone", "We sponsor visas.")).toBe(false);
-    expect(quoteIsInText("", "anything")).toBe(false);
-  });
-
-  it("downgrades confidence and warns when the quote isn't found", () => {
-    expect(visaAiEvidence(ai({}))).toMatchObject({ method: "claude", confidence: "medium" });
-    const e = visaAiEvidence(ai({ quoteFound: false }));
-    expect(e.confidence).toBe("low");
-    expect(e.text).toMatch(/not found verbatim/);
-  });
-
-  it("asks Claude only for ambiguous offers where visa matters, and uses a cached answer", () => {
+describe("classifyOffer", () => {
+  it("leaves unclear visa mentions as unknown, with the sentence as evidence (no AI)", () => {
     const relocation = offer({ location: "Amsterdam", description: "We provide a relocation package." });
-    const first = classifyOffer(relocation, home, null);
-    expect(first).toMatchObject({ visaSponsorship: "unknown", needsClaude: true });
-
-    const cached = classifyOffer(relocation, home, ai({ hash: contentHash(relocation), label: "no", quote: "" }));
-    expect(cached).toMatchObject({ visaSponsorship: "no", needsClaude: false });
-
-    // Remote jobs don't need a visa: no Claude call.
-    const remote = classifyOffer({ ...relocation, source: "remotive", remoteHint: true }, home, null);
-    expect(remote.needsClaude).toBe(false);
+    const result = classifyOffer(relocation, home);
+    expect(result).toMatchObject({ workMode: "relocation", visaSponsorship: "unknown" });
+    expect(result.evidence.find((e) => e.field === "visa")).toMatchObject({
+      label: "unknown",
+      confidence: "low",
+      text: "We provide a relocation package.",
+    });
   });
 
   it("fingerprint changes with the listing or the home location", () => {

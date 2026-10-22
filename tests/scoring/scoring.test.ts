@@ -1,14 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
-import { loadPrompt } from "@/lib/claude/prompts";
+import { describe, expect, it } from "vitest";
 import { bm25, normalizeScores } from "@/lib/scoring/bm25";
-import { MAX_DESCRIPTION_CHARS, offerVars, verifyMatchedSkills } from "@/lib/scoring/claude";
-import { offerTokens, profileForPrompt, profileHash, profileQuery } from "@/lib/scoring/profile";
+import { MAX_DESCRIPTION_CHARS, offerTokens, offerVars, profileForPrompt, profileHash, profileQuery } from "@/lib/scoring/profile";
+import { matchSkills } from "@/lib/scoring/skills";
 import { defaultPreferences } from "@/schemas/preferences";
 import { emptyExperience, emptyProfile, type Profile } from "@/schemas/profile";
 
-const callStructured = vi.fn();
-vi.mock("@/lib/claude/client", () => ({ callStructured: (...args: unknown[]) => callStructured(...args) }));
-vi.mock("@/lib/db", () => ({ db: {} }));
 
 const profile: Profile = {
   ...emptyProfile(),
@@ -80,16 +76,12 @@ describe("profile for scoring", () => {
     expect(profileHash(profile, { ...prefs, homeCity: "Sfax" })).toBe(h);
   });
 
-  it("puts the profile in the system prompt and the offer in the user message (for caching)", async () => {
-    const { system, user } = await loadPrompt("score-match", {
-      profile: profileForPrompt(profile, prefs),
-      ...offerVars({ title: "UI Engineer", company: "Globex", location: "Berlin", description: "We use React.", tags: [], jobTypes: [] }),
-    });
-    expect(system).toContain("Hard skills: React, TypeScript, Node.js, SQL");
-    expect(system).toContain("- Frontend Developer at Acme (2021 – Present)");
-    expect(system).not.toContain("Globex");
-    expect(user).toContain("Company: Globex");
-    expect(user).toContain("Job type: not specified");
+  it("describes the profile and the posting for letter and resume prompts", () => {
+    const text = profileForPrompt(profile, prefs);
+    expect(text).toContain("Hard skills: React, TypeScript, Node.js, SQL");
+    expect(text).toContain("- Frontend Developer at Acme (2021 – Present)");
+    const vars = offerVars({ title: "UI Engineer", company: "Globex", location: "Berlin", description: "We use React.", tags: [], jobTypes: [] });
+    expect(vars).toMatchObject({ company: "Globex", job_types: "not specified", tags: "none" });
   });
 
   it("truncates very long descriptions", () => {
@@ -99,35 +91,29 @@ describe("profile for scoring", () => {
   });
 });
 
-describe("Claude scoring output", () => {
-  const profileText = profileForPrompt(profile, prefs);
-
-  it("keeps only matched skills that are really in the profile", () => {
-    expect(verifyMatchedSkills(["React", "node.js", "Kubernetes", "Design systems"], profileText)).toEqual([
-      "React",
-      "node.js",
-      "Design systems",
-    ]);
+describe("skill matching (no AI)", () => {
+  it("finds your skills in the posting, under any common spelling", () => {
+    const text = "Senior Frontend Engineer. We use ReactJS, NodeJS and PostgreSQL. Nice to have: Kubernetes, CI/CD.";
+    expect(matchSkills(["React", "Node.js", "SQL", "Vue"], text)).toEqual({
+      matched: ["React", "Node.js"],
+      missing: ["PostgreSQL", "Kubernetes", "CI/CD"],
+    });
   });
 
-  it("cleans the answer and caches the profile", async () => {
-    const { scoreWithClaude } = await import("@/lib/scoring/claude");
-    callStructured.mockResolvedValueOnce({
-      score: 104,
-      matchedSkills: ["React", "React", "GraphQL"],
-      missingSkills: [" GraphQL ", "graphql", "German C1"],
-      explanation: " Strong React fit. ",
-    });
-    const result = await scoreWithClaude(
-      { title: "UI Engineer", company: "Globex", location: "Berlin", description: "React + GraphQL", tags: [], jobTypes: [] },
-      profileText,
-    );
-    expect(result).toEqual({
-      score: 100,
-      matchedSkills: ["React"],
-      missingSkills: ["GraphQL", "German C1"],
-      explanation: "Strong React fit.",
-    });
-    expect(callStructured.mock.calls[0][0]).toMatchObject({ prompt: "score-match", cacheSystem: true, effort: "low" });
+  it("matches whole names only", () => {
+    const text = "JavaScript, CSS and GitHub experience.";
+    // Java is not JavaScript, C is not CSS, Git is not GitHub.
+    expect(matchSkills(["Java", "C", "Git"], text).matched).toEqual([]);
+    expect(matchSkills(["JavaScript"], text)).toEqual({ matched: ["JavaScript"], missing: ["CSS"] });
+  });
+
+  it("handles names with symbols and accents", () => {
+    expect(matchSkills(["C#", ".NET", "Next.js"], "Développeur C# / .NET, Next.js").matched).toEqual(["C#", ".NET", "Next.js"]);
+    expect(matchSkills(["C++"], "We write C and C++.").matched).toEqual(["C++"]);
+    expect(matchSkills(["C++"], "We write C.").matched).toEqual([]);
+  });
+
+  it("reports nothing for a posting with no known skills", () => {
+    expect(matchSkills(["React"], "Office manager for our Berlin team.")).toEqual({ matched: [], missing: [] });
   });
 });

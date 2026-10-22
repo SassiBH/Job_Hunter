@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { scoreTone } from "@/components/jobs/MatchBits";
+import { ScorePill } from "@/components/jobs/MatchBits";
 import { Button, Select, TextArea } from "@/components/ui";
 import type { ApplicationJson } from "@/lib/applications";
 import { STATUS_LABELS, STATUSES, type Status } from "@/lib/applications/status";
@@ -187,11 +187,7 @@ export function ApplicationCard({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {o.matchScore != null && (
-            <span title="AI match score" className={`rounded-md px-2 py-1 text-sm font-semibold tabular-nums ${scoreTone(o.matchScore)}`}>
-              {o.matchScore}
-            </span>
-          )}
+          <ScorePill score={o.prefilterScore} />
           <Select
             aria-label="Status"
             className={`w-auto py-1 text-sm font-medium ${STATUS_TONES[app.status]}`}

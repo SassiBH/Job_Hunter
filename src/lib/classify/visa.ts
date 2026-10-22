@@ -48,8 +48,8 @@ const POSITIVE_WEAK: RegExp[] = [
   /\b(?:aide|prime|package) (?:à la |de )?(?:relocation|relocalisation|déménagement)\b/i,
 ];
 
-// Any of these words means the text talks about the topic; used to decide
-// whether an unresolved description is worth asking Claude about.
+// Any of these words means the text talks about the topic; an unresolved
+// description that mentions it shows the sentence so you can judge.
 export const VISA_TOPIC = /\bvisa|visum|sponsor|work permit|work authori[sz]ation|right to work|relocat|blue card|arbeitserlaubnis|aufenthalt|titre de séjour|permis de travail|immigration\b/i;
 
 export interface VisaRuleResult {
@@ -57,7 +57,7 @@ export interface VisaRuleResult {
   evidence: Evidence[];
   /** Rules couldn't decide, but the text mentions the topic. */
   ambiguous: boolean;
-  /** Sentences that mention the topic (input for the Claude fallback). */
+  /** Sentences that mention the topic. */
   mentions: string[];
 }
 
@@ -96,7 +96,10 @@ export function classifyVisaRules(offer: ClassifiableOffer, sourceName: string):
   const evidence: Evidence[] = [];
 
   if (negative && strong) {
-    // A clear yes and a clear no ("we sponsor visas to Germany; elsewhere you need a permit"): let Claude read it.
+    // A clear yes and a clear no ("we sponsor visas to Germany; elsewhere you need a permit"): show both.
+    for (const sentence of [strong.sentence, negative]) {
+      evidence.push({ field: "visa", label: "unknown", method: "description", text: trimEvidence(sentence), confidence: "low" });
+    }
     return { label: "unknown", evidence, ambiguous: true, mentions };
   }
   if (negative) {
@@ -122,10 +125,13 @@ export function classifyVisaRules(offer: ClassifiableOffer, sourceName: string):
   }
 
   if (weak) {
-    // Relocation help alone: likely, but ask Claude when available.
+    // Relocation help alone: likely, but not stated.
     evidence.push({ field: "visa", label: "unknown", method: "description", text: trimEvidence(weak.sentence), confidence: "low" });
     return { label: "unknown", evidence, ambiguous: true, mentions };
   }
 
+  if (mentions.length > 0) {
+    evidence.push({ field: "visa", label: "unknown", method: "description", text: trimEvidence(mentions[0]), confidence: "low" });
+  }
   return { label: "unknown", evidence, ambiguous: mentions.length > 0, mentions };
 }

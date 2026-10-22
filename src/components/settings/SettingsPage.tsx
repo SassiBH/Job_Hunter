@@ -90,7 +90,7 @@ export function SettingsPage() {
       <Card
         icon={Sparkles}
         title="AI"
-        description="Used to read your resume, score jobs, and write cover letters and tailored resumes. Searching, classifying and tracking jobs work without it."
+        description="Used only when you ask: to read your resume and write cover letters and tailored resumes. Searching, classifying, matching and tracking jobs never use it, so they don't touch your daily quota."
       >
         <div className="space-y-4">
           <label className="flex items-start gap-3 rounded-md border border-line p-3">

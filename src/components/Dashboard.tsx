@@ -65,8 +65,8 @@ export function Dashboard() {
           <Link href="/settings" className="font-medium underline">
             Add your free Gemini key in Settings
           </Link>{" "}
-          to read your resume, score jobs and write letters. Without AI, search, classification, keyword ranking and
-          the tracker still work.
+          to read your resume and write cover letters and tailored resumes. Without AI, search, classification, job
+          matching and the tracker still work.
         </Alert>
       )}
 
@@ -145,7 +145,7 @@ export function Dashboard() {
                       {j.company} · {j.location}
                     </p>
                   </div>
-                  <ScorePill match={j.match} prefilterScore={j.prefilterScore} />
+                  <ScorePill score={j.prefilterScore} />
                 </li>
               ))}
             </ul>

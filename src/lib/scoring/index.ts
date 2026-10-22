@@ -1,30 +1,11 @@
 import { currentUserId } from "@/lib/auth/context";
-import { contentHash } from "@/lib/classify";
 import { db } from "@/lib/db";
-import { env } from "@/lib/env";
-import { providerModel, requireAi } from "@/lib/claude/providers";
 import { getPreferences, getProfile } from "@/lib/profile";
-import type { Reporter, TaskOutcome } from "@/lib/tasks/runner";
 import { bm25, normalizeScores } from "./bm25";
-import { scoreWithClaude } from "./claude";
-import { offerTokens, profileForPrompt, profileHash, profileQuery } from "./profile";
+import { offerTokens, profileQuery } from "./profile";
 
-const CLAUDE_CONCURRENCY = 3;
-
-export class ScoringSetupError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ScoringSetupError";
-  }
-}
-
-async function loadProfile() {
-  const [stored, prefs] = await Promise.all([getProfile(), getPreferences()]);
-  if (!stored || (!stored.profile.skills.hard.length && !stored.profile.experience.length)) {
-    throw new ScoringSetupError("Add your skills and experience on the Profile page before scoring.");
-  }
-  return { profile: stored.profile, prefs, hash: profileHash(stored.profile, prefs) };
-}
+// Matching is free and local: a BM25 keyword score per offer (below) and the
+// skills you share with it (./skills.ts). No AI calls, so no quota is used.
 
 /** Free BM25 relevance for every offer, stored as prefilterScore (0-100). */
 export async function updatePrefilterScores(): Promise<number> {
@@ -61,98 +42,4 @@ export function schedulePrefilterUpdate(delayMs = 1000) {
       updatePrefilterScores().catch((error) => console.error("Keyword ranking failed", error));
     }, delayMs),
   );
-}
-
-/**
- * Offers worth a Claude score: best keyword match first, skipping ones you
- * can't apply to and ones already scored for this profile and listing.
- */
-export async function selectCandidates(limit: number, currentProfileHash: string) {
-  const offers = await db.jobOffer.findMany({
-    where: {
-      userId: currentUserId(),
-      NOT: [
-        { workMode: "remote", remoteEligible: "no" },
-        { workMode: "relocation", visaSponsorship: "no" },
-      ],
-    },
-    orderBy: [{ prefilterScore: { sort: "desc", nulls: "last" } }, { postedAt: { sort: "desc", nulls: "last" } }],
-    include: { match: { select: { profileHash: true, offerHash: true } } },
-  });
-  return offers
-    .filter((o) => !o.match || o.match.profileHash !== currentProfileHash || o.match.offerHash !== contentHash(o))
-    .slice(0, limit);
-}
-
-async function mapLimit<T>(items: T[], limit: number, fn: (item: T, index: number) => Promise<void>) {
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (next < items.length) {
-        const i = next++;
-        await fn(items[i], i);
-      }
-    }),
-  );
-}
-
-export async function runScoring(report: Reporter, limit = env.SCORE_TOP_N): Promise<TaskOutcome> {
-  requireAi();
-  const { profile, prefs, hash } = await loadProfile();
-  await report({ progress: 0, message: "Ranking offers by keyword match…" });
-  await updatePrefilterScores();
-  const candidates = await selectCandidates(limit, hash);
-  if (candidates.length === 0) return { message: "Every eligible offer is already scored for your current profile." };
-
-  const profileText = profileForPrompt(profile, prefs);
-  let done = 0;
-  let fatal: Error | null = null;
-  const errors: string[] = [];
-  await report({ progress: 0.05, message: `Scoring ${candidates.length} offers…` });
-
-  // Score the first offer alone so it writes the profile to the prompt cache
-  // before the parallel calls start reading it.
-  const runOne = async (offer: (typeof candidates)[number]) => {
-    if (fatal) return;
-    try {
-      const result = await scoreWithClaude({ ...offer, tags: offer.tags as string[], jobTypes: offer.jobTypes as string[] }, profileText);
-      const data = {
-        score: result.score,
-        matchedSkills: result.matchedSkills,
-        missingSkills: result.missingSkills,
-        explanation: result.explanation,
-        model: providerModel(),
-        profileHash: hash,
-        offerHash: contentHash(offer),
-        createdAt: new Date(),
-      };
-      await db.$transaction([
-        db.matchScore.upsert({ where: { offerId: offer.id }, create: { offerId: offer.id, ...data }, update: data }),
-        db.jobOffer.update({ where: { id: offer.id }, data: { matchScore: result.score } }),
-      ]);
-    } catch (error) {
-      errors.push(`${offer.title}: ${(error as Error).message}`);
-      // An invalid key, missing model access or rate limit affects every call: stop.
-      const status = (error as { status?: number }).status;
-      if (status === 401 || status === 403 || status === 429) fatal = error as Error;
-    }
-    done++;
-    await report({
-      progress: 0.05 + 0.95 * (done / candidates.length),
-      message: `Scored ${done} of ${candidates.length} offers`,
-    });
-  };
-
-  await runOne(candidates[0]);
-  await mapLimit(candidates.slice(1), CLAUDE_CONCURRENCY, runOne);
-
-  const scored = done - errors.length;
-  if (scored === 0) throw new Error(`Scoring failed: ${errors[0]}`);
-  const stoppedEarly = fatal ? ` Stopped early: ${(fatal as Error).message}` : "";
-  return {
-    message:
-      `Scored ${scored} offer${scored === 1 ? "" : "s"}` +
-      (errors.length ? `; ${errors.length} failed (${errors[0]})` : "") +
-      `.${stoppedEarly}`,
-  };
 }
