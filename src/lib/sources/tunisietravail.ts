@@ -17,8 +17,7 @@ const MAX_CATEGORY_PAGES = 5;
 
 const COUNTRIES_PARENT = 1069508; // "Pays"
 const TUNISIA = 1069509; // "Tunisie", parent of the governorates
-/** Site-wide buckets that say nothing about the job. */
-const GENERIC = new Set([1]);
+const ROOT = 1; // "Offres d'emploi et recrutement", parent of the sectors
 
 const Post = z.object({
   id: z.number(),
@@ -57,8 +56,11 @@ export function mapTunisieTravailPost(input: unknown, categories: Map<number, Tu
       : inTunisia
         ? "Tunisie"
         : "Not specified";
+  // Only top-level sectors ("IT", "Administrative"): job families below them
+  // lump several stacks together ("Développeur .Net C# VB Java J2ee"), which
+  // would credit a C# developer with a Java job.
   const tags = cats
-    .filter((c) => !GENERIC.has(c.id) && c.id !== TUNISIA && c.id !== COUNTRIES_PARENT && c.parent !== TUNISIA && c.parent !== COUNTRIES_PARENT)
+    .filter((c) => c.parent === ROOT && c.id !== COUNTRIES_PARENT)
     .map((c) => decodeEntities(c.name));
 
   return {

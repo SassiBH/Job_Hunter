@@ -151,13 +151,17 @@ export async function generateResume(offerId: string, language: LetterLanguage):
   const content = normalizeContent(language === "auto" ? raw : { ...raw, language }, profile);
 
   const ruleFlags = validateRules({ profile, prefs, content, posting: offer.description });
-  // The semantic review is a second layer; if it fails, the rule flags still stand.
+  // The semantic review is a second, optional AI call (Settings → AI); the free
+  // rule checks always run. If the review fails, the rule flags still stand.
   let claudeFlags: HonestyFlag[] = [];
   let reviewNote: HonestyFlag[] = [];
-  try {
-    claudeFlags = await reviewWithClaude(content, profile);
-  } catch (error) {
-    reviewNote = [makeFlag(REVIEW_FAILED_PATH, "claim", "review", `The automatic honesty review failed (${(error as Error).message}). Check the resume against your profile yourself.`)];
+  const settings = await db.userSettings.findUnique({ where: { userId: currentUserId() }, select: { aiHonestyReview: true } });
+  if (settings?.aiHonestyReview) {
+    try {
+      claudeFlags = await reviewWithClaude(content, profile);
+    } catch (error) {
+      reviewNote = [makeFlag(REVIEW_FAILED_PATH, "claim", "review", `The automatic honesty review failed (${(error as Error).message}). Check the resume against your profile yourself.`)];
+    }
   }
 
   const last = await db.tailoredResume.findFirst({ where: { offerId }, orderBy: { version: "desc" }, select: { version: true } });

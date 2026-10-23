@@ -134,16 +134,22 @@ export function Field({
   );
 }
 
+/** Field classes; a width in `className` ("w-40") replaces the default full width instead of losing to it. */
+function fieldClass(className: string | undefined, ...extra: string[]): string {
+  const base = /(?:^|\s)w-/.test(className ?? "") ? inputClass.replace(/\bw-full\b/, "") : inputClass;
+  return cx(base, ...extra, className);
+}
+
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cx(inputClass, className)} {...props} />;
+  return <input className={fieldClass(className)} {...props} />;
 }
 
 export function TextArea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cx(inputClass, "min-h-24", className)} {...props} />;
+  return <textarea className={fieldClass(className, "min-h-24")} {...props} />;
 }
 
 export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cx(inputClass, "cursor-pointer", className)} {...props} />;
+  return <select className={fieldClass(className, "cursor-pointer")} {...props} />;
 }
 
 const ALERT_TONES = {

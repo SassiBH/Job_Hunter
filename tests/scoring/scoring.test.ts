@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bm25, normalizeScores } from "@/lib/scoring/bm25";
 import { MAX_DESCRIPTION_CHARS, offerTokens, offerVars, profileForPrompt, profileHash, profileQuery } from "@/lib/scoring/profile";
-import { matchSkills } from "@/lib/scoring/skills";
+import { knownSkills, matchSkills, techFit } from "@/lib/scoring/skills";
 import { defaultPreferences } from "@/schemas/preferences";
 import { emptyExperience, emptyProfile, type Profile } from "@/schemas/profile";
 
@@ -115,5 +115,36 @@ describe("skill matching (no AI)", () => {
 
   it("reports nothing for a posting with no known skills", () => {
     expect(matchSkills(["React"], "Office manager for our Berlin team.")).toEqual({ matched: [], missing: [] });
+  });
+
+  it("doesn't report a language as missing when a framework you list is built on it", () => {
+    expect(matchSkills(["React", "Symfony"], "React and JavaScript, PHP backend, some Java.").missing).toEqual(["Java"]);
+  });
+});
+
+describe("technology fit (no AI)", () => {
+  const yours = ["JavaScript", "TypeScript", "React", "NodeJS", "Next.js 14", "C#", "Agile Scrum"];
+
+  it("knows skills by spelling, by names inside them and by what frameworks are built on", () => {
+    const known = knownSkills(["ReactJS", "Next.js 14", "Agile Scrum", "WPF (.NET)", "Symfony1.4"]);
+    for (const s of ["React", "JavaScript", "Next.js", "Agile", "Scrum", ".NET", "C#"]) expect(known.has(s)).toBe(true);
+    expect(known.has("Java")).toBe(false);
+  });
+
+  it("ranks a job built on a language you don't use well below one on your stack", () => {
+    const java = techFit(yours, { title: "Développeur Java React", description: "Java, Spring Boot, React." });
+    const js = techFit(yours, { title: "Développeur React / Node.js", description: "React, Node.js, TypeScript." });
+    expect(java).toMatchObject({ titleKnown: ["React"], titleUnknown: ["Java"] });
+    expect(java.factor).toBeLessThan(0.5);
+    expect(js.factor).toBeGreaterThan(1);
+    // A JavaScript job is not a Java job.
+    expect(techFit(yours, { title: "JavaScript Developer", description: "" }).titleUnknown).toEqual([]);
+  });
+
+  it("penalizes an unknown language in the title more than an unknown tool", () => {
+    const language = techFit(yours, { title: "Python Developer", description: "" }).factor;
+    const tool = techFit(yours, { title: "Kubernetes Engineer", description: "" }).factor;
+    expect(language).toBeLessThan(tool);
+    expect(techFit(yours, { title: "Software Engineer", description: "" }).factor).toBe(1);
   });
 });

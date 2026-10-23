@@ -11,6 +11,7 @@ interface Settings {
   aiProvider: "server" | "gemini";
   geminiKeyLast4: string | null;
   geminiModel: string;
+  aiHonestyReview: boolean;
   server: { available: boolean; name: string | null };
 }
 
@@ -61,6 +62,15 @@ export function SettingsPage() {
       setNotice({ tone: "error", text: (e as Error).message });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const setHonestyReview = async (on: boolean) => {
+    setNotice(null);
+    try {
+      apply(await apiFetch<Settings>("/api/settings", jsonInit("PATCH", { aiHonestyReview: on })));
+    } catch (e) {
+      setNotice({ tone: "error", text: (e as Error).message });
     }
   };
 
@@ -155,6 +165,22 @@ export function SettingsPage() {
               </Button>
             )}
           </div>
+
+          <label className="flex items-start gap-3 border-t border-line pt-4">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={settings.aiHonestyReview}
+              onChange={(e) => setHonestyReview(e.target.checked)}
+            />
+            <span className="text-sm">
+              <span className="font-medium">AI honesty review of tailored resumes</span>
+              <span className="mt-0.5 block text-muted">
+                A second AI call per resume that looks for inflated claims (&quot;contributed&quot; → &quot;led&quot;). It roughly doubles the
+                quota a resume uses. Without it, the free rule checks still flag numbers, tools and skills that aren&apos;t in your profile.
+              </span>
+            </span>
+          </label>
         </div>
       </Card>
 

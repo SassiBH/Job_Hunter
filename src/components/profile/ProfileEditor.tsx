@@ -101,6 +101,7 @@ export function ProfileEditor({
               <Input
                 aria-label="Language"
                 placeholder="Language"
+                className="min-w-0 flex-1"
                 value={lang.language}
                 onChange={(e) =>
                   set(

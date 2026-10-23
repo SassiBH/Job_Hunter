@@ -272,5 +272,7 @@ model UserSettings {
   geminiKeyEnc   String?
   geminiKeyLast4 String?
   geminiModel    String?
+  // Second AI call that reviews each tailored resume; off by default to save quota (rule checks always run).
+  aiHonestyReview Boolean @default(false)
   updatedAt      DateTime @updatedAt
 }

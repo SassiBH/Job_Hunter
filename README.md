@@ -193,8 +193,8 @@ The place list in `geo.ts` covers about 100 countries and the cities common in t
 
 Matching is free and runs locally; it uses no AI, so it never touches your AI quota. (AI scoring was removed: Gemini's free tier allows about 20 requests a day, and scoring one search needed 30.)
 
-- **Match score:** a BM25 keyword ranking compares every offer with your profile. Target titles count most, then hard skills and your current title, then recent roles, project technologies and certifications. It's shown as 0–100, relative to your best offer, and "Best match first" sorts by it. It updates after every search and whenever you save your profile.
-- **Skills:** each job lists your skills that the posting mentions (✓) and well-known skills it asks for that your profile doesn't list (✗). Common spellings count as the same skill (React / ReactJS, Node.js / NodeJS), and names match whole words only, so Java doesn't match JavaScript. The list is in `src/lib/scoring/skills.ts`.
+- **Match score:** a BM25 keyword ranking compares every offer with your profile. Target titles count most, then hard skills and your current title, then recent roles, project technologies and certifications. The keyword score is then weighted by **technology fit**: technologies named in the job title describe the job's stack, so a title naming one you don't use lowers the score, a programming language most of all ("Développeur Java React" for a JavaScript/React developer drops to well under half). Technologies in the description lower it more gently, by the share you know. Frameworks count for the language they're built on (React → JavaScript, Angular and NestJS → TypeScript, Symfony → PHP, .NET → C#, Spring Boot → Java, FastAPI → Python). It's shown as 0–100, relative to your best offer, and "Best match first" sorts by it. It updates after every search and whenever you save your profile.
+- **Skills:** each job lists your skills that the posting mentions (✓) and well-known skills it asks for that your profile doesn't list (✗). Common spellings count as the same skill (React / ReactJS, Node.js / NodeJS), and names match whole words only, so Java doesn't match JavaScript. A language isn't listed as missing when you know a framework built on it. The list is in `src/lib/scoring/skills.ts`.
 
 ## Cover letters
 
@@ -230,7 +230,7 @@ Open a job and click **Tailored resume**. Claude reorders and rewords your exper
    - **Headline seniority:** a seniority word ("Senior", "Lead"…) that isn't in your titles or target titles.
 
    Ordinary words in any language aren't flagged, so translation and rephrasing don't raise false alarms.
-3. **Claude review** (`prompts/validate-honesty.md`). A second, separate call compares the result with your original profile and reports inflated claims, e.g. "contributed" → "led", added responsibilities, or moved achievements. Each reported quote is checked to really exist in the resume.
+3. **AI review** (`prompts/validate-honesty.md`), **off by default** to save quota; turn it on in Settings → AI. A second, separate call compares the result with your original profile and reports inflated claims, e.g. "contributed" → "led", added responsibilities, or moved achievements. Each reported quote is checked to really exist in the resume.
 
 Flags are listed at the top of the page. Fix the text (flags are re-checked on save) or dismiss a flag if it's actually true; then consider adding that fact to your profile. **Export is blocked until every flag is resolved.**
 

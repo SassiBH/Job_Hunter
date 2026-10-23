@@ -22,6 +22,7 @@ async function handleGET() {
       aiProvider: settings?.aiProvider ?? "server",
       geminiKeyLast4: settings?.geminiKeyLast4 ?? null,
       geminiModel: settings?.geminiModel || env.GEMINI_MODEL,
+      aiHonestyReview: settings?.aiHonestyReview ?? false,
       server: server ? { available: true, name: SERVER_NAMES[server.provider] } : { available: false, name: null },
     });
   } catch (error) {
@@ -73,5 +74,20 @@ async function handlePUT(request: Request) {
   }
 }
 
+const Options = z.object({ aiHonestyReview: z.boolean() });
+
+/** Options that don't touch the AI provider or key, saved on their own. */
+async function handlePATCH(request: Request) {
+  try {
+    const userId = currentUserId();
+    const data = Options.parse(await request.json());
+    await db.userSettings.upsert({ where: { userId }, create: { userId, ...data }, update: data });
+    return handleGET();
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
 export const GET = withUser(handleGET);
 export const PUT = withUser(handlePUT);
+export const PATCH = withUser(handlePATCH);
