@@ -42,6 +42,10 @@ Then open the app, **create your account**, and add your free Gemini key under *
 
 For production use, run `npm run build && npm start`.
 
+### Deploying to Render (free)
+
+Render's free plan has no persistent disk, so the database goes on [Turso](https://turso.tech) (free hosted libSQL, same SQLite schema). `render.yaml` describes the service: create a Turso database and token, then in Render choose **New > Blueprint**, pick this repo and fill in `DATABASE_URL` (`libsql://...`) and `DATABASE_AUTH_TOKEN`. Each deploy runs `npm run db:deploy` before building. Free instances sleep after 15 minutes idle; the first request then takes about a minute.
+
 ### Accounts
 
 - **Sign-in required:** every page and API route requires a signed-in user. Create an account on the login page with an email and a strong password.
@@ -107,6 +111,7 @@ Without any AI, the app still extracts your resume's text (fill the profile by h
 | `npm run typecheck` | Generate route types and run `tsc` |
 | `npm run lint` | ESLint |
 | `npm run db:migrate` | Apply / create Prisma migrations |
+| `npm run db:deploy` | Apply migrations to `DATABASE_URL` (local file or Turso), used when deploying |
 | `npm run db:studio` | Browse the database |
 
 ## Project layout

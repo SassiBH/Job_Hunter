@@ -7,6 +7,8 @@ const commaList = z
 
 const EnvSchema = z.object({
   DATABASE_URL: z.string().default("file:./prisma/dev.db"),
+  // Only for a hosted libSQL database (Turso), e.g. DATABASE_URL=libsql://<db>.turso.io
+  DATABASE_AUTH_TOKEN: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default("claude-sonnet-5-5"),
   ANTHROPIC_FALLBACKS: z.enum(["default", "off"]).default("default"),

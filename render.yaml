@@ -1,0 +1,25 @@
+# Render blueprint: Dashboard > New > Blueprint, then pick this repo.
+# The free plan has no persistent disk, so the database lives on Turso (free libSQL).
+services:
+  - type: web
+    name: job-hunter
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run db:deploy && npm run build
+    startCommand: npm start
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_AUTH_TOKEN
+        sync: false
+      # Encrypts users' saved API keys. Generated once; never change it afterwards.
+      - key: APP_SECRET
+        generateValue: true
+      # Create your account first, then set this to false to close sign-up.
+      - key: ALLOW_SIGNUP
+        value: "true"
+      - key: SHARE_SERVER_AI
+        value: "false"

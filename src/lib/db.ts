@@ -6,7 +6,7 @@ import { env } from "@/lib/env";
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 function createClient() {
-  const adapter = new PrismaLibSql({ url: env.DATABASE_URL });
+  const adapter = new PrismaLibSql({ url: env.DATABASE_URL, authToken: env.DATABASE_AUTH_TOKEN });
   return new PrismaClient({ adapter });
 }
 
